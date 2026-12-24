@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>IF Musical 공유 허브</title>
+<meta name="theme-color" content="#141416">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;background:#f6f6f7;color:#141416;word-break:keep-all}
+.wrap{max-width:640px;margin:0 auto;padding:28px 16px 60px}
+.logo{width:44px;height:44px;border-radius:12px;background:#141416;color:#fff;display:grid;place-items:center;font:800 15px Georgia,serif}
+h1{font:700 26px Georgia,"Apple SD Gothic Neo",serif;margin:14px 0 4px}
+p.sub{color:#77767b;margin:0 0 22px;font-size:14px}
+h2{font-size:13px;color:#77767b;margin:26px 2px 8px;font-weight:700}
+a.show{display:flex;align-items:center;gap:14px;text-decoration:none;color:#fff;border-radius:18px;padding:18px 18px;margin:0 0 10px;position:relative;overflow:hidden;min-height:92px}
+a.show .en{font:700 11.5px ui-monospace,Menlo,monospace;letter-spacing:.08em;opacity:.8}
+a.show b{display:block;font-size:22px;margin:2px 0}
+a.show small{opacity:.75;font-size:13px}
+a.show .go{margin-left:auto;width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.35);display:grid;place-items:center;flex:none}
+a.show.ended{filter:saturate(.35);opacity:.85}
+.empty{color:#77767b;text-align:center;padding:40px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo">IF</div>
+  <h1>IF Musical 공유 허브</h1>
+  <p class="sub">공연을 골라 주세요. 일정 · 동선·대본 · 대사 연습 · 음악</p>
+  <div id="list"><div class="empty">불러오는 중…</div></div>
+</div>
+<script>
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+fetch('shows.json', { cache: 'no-cache' }).then(r => r.json()).then(list => {
+  const card = s => `<a class="show${s.ended ? ' ended' : ''}" href="${esc(s.dir)}/" style="background:linear-gradient(135deg,${esc(s.color)} 55%,${esc(s.accent)})">
+    <div><span class="en">${esc(s.en)}</span><b>${esc(s.name)}</b><small>${esc(s.period || (s.ended ? '기록 보관' : '연습 중'))}</small></div><span class="go">→</span></a>`;
+  const now = list.filter(s => !s.ended), past = list.filter(s => s.ended);
+  document.getElementById('list').innerHTML = (now.length ? '<h2>지금 하는 공연</h2>' + now.map(card).join('') : '') + (past.length ? '<h2>지난 공연</h2>' + past.map(card).join('') : '') || '<div class="empty">아직 공연이 없어요.</div>';
+}).catch(() => { document.getElementById('list').innerHTML = '<div class="empty">목록을 불러오지 못했어요.</div>'; });
+</script>
+</body>
+</html>
