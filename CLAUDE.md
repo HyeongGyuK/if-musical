@@ -37,7 +37,7 @@ docs/        사람용 기록 (사이트엔 안 올라감)
 ```
 
 - GitHub Pages Source = **GitHub Actions** (`.github/workflows/pages.yml`).
-- 예전 저장소 `kinkyboots-hub`, `someday-hub`(= 빌드 결과와 같은 평평한 구조)는 공연 끝날 때까지 그대로, 더 고치지 않음. 2월에 새 주소로 넘기는 파일로 바꿀 예정. 같은 시트·Apps Script를 써요.
+- 예전 저장소 `kinkyboots-hub`, `someday-hub`: 2026-12-28부터 `index.html` 맨 위 한 줄(`location.replace`)로 새 주소에 넘김(#탭 유지, 같은 오리진이라 기기 기록도 그대로). 나머지 파일은 옛 버전 그대로라 `music.html` 같은 걸 직접 열면 예전 화면. 되돌리려면 그 줄만 지우기. 같은 시트·Apps Script를 써요.
 
 ### show.js (`self.SHOW`)
 `period, ended`(첫 화면), `appsScript:{notionVideoPage, notionSchedDb}`(Code.gs에 채워짐), `store`, `name, en, slug, themeColor`, `theme`(킹키부츠 기본색 hex 18개 → 이 공연 색; index.html이 `var(--tXXXXXX,#XXXXXX)`로 씀), 화면 글자(`stagingLabel/Sub, musicLabel/Sub/Meta/Tag/H, notionSched, castCols, ex`), `nums`(번호→제목), `numRe`(일정·영상 제목에서 넘버 찾기), `music:{trackMatch:'number'|'title', pad, nums:[{n,t,k,act}], find, vre, trackRe:[[n,re]], cues:{n:[[구분,큐]]}, etcCues:[[re,종류,큐,이름]]}`, `practice:{scriptFormat:'kinky'|'someday', songNumFirst, trackMatch, sampleAction, songs:[[n,re,title]]}`.
@@ -99,4 +99,4 @@ python3 tests/features.py      # 새 기능 + 오프라인. 서버를 스스로 
 2026-12-28에 만듦: 모두 받아두기, 큐시트 MR 재생, 내 등장 큐, MR·AR 전곡 이어듣기, 새 주소 공지 문구.
 공연 전에 할 일은 실제 기기 확인(아이폰·공연장 노트북에서 받기 → 비행기 모드 → 재생)과 버그 수정만. 썸데이 리허설(01-09) 뒤로는 새 기능을 넣지 않기.
 매일 자동 점검도 만듦(노션 연동은 부르면 실제로 맞추기가 돌아서 점검에 안 넣음). 공연이 끝나 `ended:true`면 건너뜀.
-공연 뒤: 예전 저장소 → 새 주소 리다이렉트(+ 예전 서비스워커 정리), 두 공연 기록 보관 모드·`ended:true`, (선택) Apps Script 공통 라이브러리 — 요청 지연·PropertiesService 분리 문제로 공연 뒤로 미뤘어요.
+공연 뒤: 예전 저장소의 서비스워커·남은 파일 정리, 두 공연 기록 보관 모드·`ended:true`, (선택) Apps Script 공통 라이브러리 — 요청 지연·PropertiesService 분리 문제로 공연 뒤로 미뤘어요.
