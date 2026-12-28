@@ -36,7 +36,7 @@ git push
 
 - 동선·대본 정리본 바꾸기: `shows/<공연>/staging.html` 바꾸고, `core/app.js`의 `STAGING_V` 숫자를 1 올리기
 - 공통 기능 고치기: `core/` 파일 → 모든 공연에 반영
-- Apps Script 고치기: 사이트가 만든 `https://hyeonggyuk.github.io/if-musical/<공연>/apps-script/Code.gs`를 열어 통째로 복사 → 그 공연의 Apps Script에 붙여넣기 → 배포 관리 → ✏️ → 새 버전
+- Apps Script 고치기: `core/apps-script/Code.template.gs`를 고쳐 올리면, 각 공연 허브 홈에 **⚙️ Apps Script 업데이트가 있어요**가 떠요. 눌러서 나오는 안내(`<공연>/apps-script-update.html`)대로 복사 → 붙여넣기 → 배포 관리 → ✏️ → 새 버전. 다 되면 안내가 사라져요.
 
 ## 새 공연 추가
 

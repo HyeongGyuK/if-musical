@@ -29,6 +29,8 @@ function readShow(file) {
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 const template = fs.readFileSync(path.join(CORE, 'apps-script', 'Code.template.gs'), 'utf8');
+// Apps Script 버전 = 공통 Code.gs 내용으로 만든 짧은 값 (공통 Code.gs가 바뀌면 바뀌어요)
+const CODEVER = require('crypto').createHash('sha1').update(template).digest('hex').slice(0, 8);
 const list = [], stores = {};
 for (const dir of fs.readdirSync(SHOWS).sort()) {
   const src = path.join(SHOWS, dir);
@@ -44,9 +46,10 @@ for (const dir of fs.readdirSync(SHOWS).sort()) {
   copyDir(src, out);                                // 2) 이 공연 파일 (같은 이름이면 이 공연 것이 이겨요)
   // 3) Apps Script: 공통 Code.gs + 이 공연 설정 3줄
   const A = S.appsScript || {};
-  const gs = template.replace('@@NAME@@', S.name || dir).replace('@@VIDEO@@', A.notionVideoPage || '').replace('@@SCHED@@', A.notionSchedDb || '');
+  const gs = template.replace('@@CODEVER@@', CODEVER).replace('@@NAME@@', S.name || dir).replace('@@VIDEO@@', A.notionVideoPage || '').replace('@@SCHED@@', A.notionSchedDb || '');
   fs.mkdirSync(path.join(out, 'apps-script'), { recursive: true });
   fs.writeFileSync(path.join(out, 'apps-script', 'Code.gs'), gs);
+  fs.writeFileSync(path.join(out, 'apps-script', 'version.json'), JSON.stringify({ version: CODEVER }));
   list.push({ dir, name: S.name || dir, en: S.en || '', color: S.themeColor || '#141416', accent: (S.theme || {}).c9a45c || '#c9a45c', period: S.period || '', ended: !!S.ended });
   console.log(`✅ ${dir}  (${S.name || ''})`);
 }
@@ -54,4 +57,4 @@ if (!list.length) fail('shows/ 안에 공연 폴더가 없어요.');
 copyDir(path.join(ROOT, 'site'), OUT);          // 첫 화면 (공연 목록)
 fs.writeFileSync(path.join(OUT, 'shows.json'), JSON.stringify(list, null, 1));
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
-console.log(`\n사이트 완성: _site/ (공연 ${list.length}개)`);
+console.log(`\n사이트 완성: _site/ (공연 ${list.length}개 · Apps Script 버전 ${CODEVER})`);

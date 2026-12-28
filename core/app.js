@@ -104,9 +104,23 @@ async function load() {
     items = j.items || [];
     try { localStorage.setItem(SP + 'hub-cache', JSON.stringify(items.filter(i => i.section !== 'private'))); } catch (e) {}
     notice('');
+    checkCodeVersion();
   } catch (e) { notice('데이터를 불러오지 못했어요. 잠시 후 새로고침해 주세요.'); }
   loading = false;
   render();
+}
+
+// ---- Apps Script가 최신인지 확인 (저장소의 Code.gs가 바뀌었는데 아직 붙여넣지 않았으면 홈에 알려요) ----
+let codeOld = null, codeChecked = false;
+async function checkCodeVersion() {
+  if (codeChecked) return; codeChecked = true;
+  try {
+    const want = (await (await fetch('apps-script/version.json', { cache: 'no-cache' })).json()).version;
+    let have = '';
+    try { have = (await (await fetch(API + '?action=version')).json()).version || ''; } catch (e) {}
+    codeOld = want && have !== want ? { want, have } : null;
+    if (location.hash === '' || location.hash === '#home') render();
+  } catch (e) {}   // 버전 파일이 없으면 (내 컴퓨터에서 열 때 등) 조용히 넘어가요
 }
 
 // ---- 홈 ----
@@ -117,6 +131,7 @@ function renderHome() {
   $('#ddays').innerHTML = marks.map(([n,d]) => `<div><span><b>${esc(n)}</b><small>${esc(fmt(d))}</small></span><span class="${pd(d)?'':'blank'}">${dday(d)}</span></div>`).join('');
 
   const up = upcoming();
+  $('#gsWarn').innerHTML = codeOld ? `<a class="gs-warn" href="apps-script-update.html">⚙️ <b>Apps Script 업데이트가 있어요</b><span>${codeOld.have ? '' : '(버전 확인 기능이 없는 예전 코드) '}관리하는 분만 하면 돼요 · 1분 →</span></a>` : '';
   document.body.classList.toggle('archived', isArch());
   if (isArch()) {   // 공연이 끝난 뒤: 다음 연습 대신 공연 요약과 기록 바로가기
     const f = shows[0]?.data, l = shows.at(-1)?.data, fd = pd(f?.date);

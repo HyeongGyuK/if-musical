@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Apps Script 업데이트</title>
+<meta name="robots" content="noindex">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;background:#f6f6f7;color:#141416;word-break:keep-all;font-size:15px;line-height:1.6}
+.wrap{max-width:640px;margin:0 auto;padding:22px 16px 60px}
+a.back{color:#77767b;font-size:13.5px;text-decoration:none}
+h1{font-size:22px;margin:10px 0 4px}
+.sub{color:#77767b;font-size:13.5px;margin:0 0 16px}
+.st{border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:14px;border:1px solid}
+.st.old{background:#fff6ea;border-color:#f3dcc0;color:#7a3b10}.st.ok{background:#f1f8f3;border-color:#cfe8d6;color:#2b6a3f}.st.wait{background:#fff;border-color:#e8e7ea;color:#77767b}
+.st code{font-size:12.5px}
+ol{padding:0;margin:0;list-style:none;counter-reset:s}
+ol>li{background:#fff;border:1px solid #e8e7ea;border-radius:14px;padding:12px 14px 12px 50px;margin:0 0 8px;position:relative;counter-increment:s}
+ol>li::before{content:counter(s);position:absolute;left:14px;top:12px;width:24px;height:24px;border-radius:50%;background:#141416;color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700}
+ol>li b{display:block}
+ol>li small{color:#77767b;font-size:13px;display:block}
+kbd{font:12px ui-monospace,Menlo,Consolas,monospace;background:#f1f1f3;border:1px solid #dcdbe0;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+.btn{display:inline-block;border:0;background:#141416;color:#fff;border-radius:11px;padding:9px 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;text-decoration:none;margin-top:8px}
+.btn.l{background:#fff;color:#141416;border:1px solid #dcdbe0;font-weight:500}
+.note{font-size:12.5px;color:#77767b;margin-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="./">← 허브로</a>
+  <h1>Apps Script 업데이트</h1>
+  <p class="sub" id="sub">저장소의 Code.gs가 바뀌면, 이 공연의 Apps Script에도 한 번 붙여 넣어야 사이트의 새 기능이 서버에서도 돌아가요. 관리하는 사람만 하면 돼요.</p>
+  <div class="st wait" id="st">확인하는 중…</div>
+  <ol>
+    <li><b>새 Code.gs 복사</b><small>버튼을 누르면 이 공연용 Code.gs 전체가 복사돼요.</small>
+      <button class="btn" id="copy">📋 Code.gs 복사</button> <a class="btn l" href="apps-script/Code.gs" download>파일로 받기</a></li>
+    <li><b>Apps Script 열기</b><small>구글 시트에서 <b style="display:inline">확장 프로그램 → Apps Script</b>.</small>
+      <a class="btn l" id="sheet" target="_blank" rel="noopener" hidden>구글 시트 열기 ↗</a></li>
+    <li><b>통째로 바꿔 붙여넣기 · 저장</b><small>Code.gs 안을 클릭 → <kbd>Ctrl</kbd>+<kbd>A</kbd> → <kbd>Ctrl</kbd>+<kbd>V</kbd> → <kbd>Ctrl</kbd>+<kbd>S</kbd></small></li>
+    <li><b>새 버전으로 배포</b><small>오른쪽 위 <b style="display:inline">배포 → 배포 관리 → ✏️(편집) → 버전: 새 버전 → 배포</b>. 주소는 그대로예요. "새 배포"를 누르면 주소가 바뀌니 꼭 <b style="display:inline">배포 관리</b>로 해 주세요.</small></li>
+    <li><b>확인</b><small>배포하고 몇 초 뒤 눌러 보세요.</small>
+      <button class="btn l" id="recheck">🔄 다시 확인</button></li>
+  </ol>
+  <p class="note">스크립트 속성(NOTION_TOKEN 등)과 트리거는 붙여넣기로 지워지지 않아요. 노션 토큰은 Code.gs에 적지 마세요.</p>
+</div>
+<script src="show.js"></script>
+<script src="config.js"></script>
+<script>
+'use strict';
+const SHOW = window.SHOW || {}, C = window.HUB_CONFIG || {}, API = C.scriptUrl || '';
+const $ = id => document.getElementById(id);
+document.title = `Apps Script 업데이트 · ${SHOW.name || ''}`;
+$('sub').insertAdjacentHTML('afterbegin', `<b>${(SHOW.name || '').replace(/[<>&]/g, '')}</b> · `);
+if (C.sheetUrl) { $('sheet').href = C.sheetUrl; $('sheet').hidden = false; }
+let code = '';
+async function check() {
+  const st = $('st'); st.className = 'st wait'; st.textContent = '확인하는 중…';
+  try {
+    const want = (await (await fetch('apps-script/version.json', { cache: 'no-store' })).json()).version;
+    code = await (await fetch('apps-script/Code.gs', { cache: 'no-store' })).text();
+    let have = '';
+    if (API) { try { have = (await (await fetch(API + '?action=version&t=' + Date.now())).json()).version || ''; } catch (e) { have = '?'; } }
+    if (!API) { st.className = 'st old'; st.textContent = 'config.js에 Apps Script 주소(scriptUrl)가 아직 없어요.'; return; }
+    if (have === want) { st.className = 'st ok'; st.innerHTML = `✅ 최신이에요 · 버전 <code>${want}</code>`; return; }
+    st.className = 'st old';
+    st.innerHTML = have === '?' ? `Apps Script에 연결하지 못했어요. 잠시 후 다시 확인해 주세요. (필요한 버전 <code>${want}</code>)`
+      : `⚙️ 업데이트가 필요해요 · 지금 <code>${have || '버전 확인 기능 없는 예전 코드'}</code> → 새 버전 <code>${want}</code>`;
+  } catch (e) { st.className = 'st old'; st.textContent = '버전 정보를 불러오지 못했어요.'; }
+}
+$('copy').onclick = async () => {
+  const b = $('copy');
+  try {
+    if (!code) code = await (await fetch('apps-script/Code.gs', { cache: 'no-store' })).text();
+    await navigator.clipboard.writeText(code);
+    b.textContent = `✅ 복사됨 (${code.split('\n').length}줄)`;
+  } catch (e) {
+    // 클립보드를 못 쓰는 브라우저: 파일을 새 창으로 열어요 (Ctrl+A, Ctrl+C)
+    window.open('apps-script/Code.gs', '_blank'); b.textContent = '새 창에서 Ctrl+A → Ctrl+C 해 주세요';
+  }
+  setTimeout(() => { b.textContent = '📋 Code.gs 복사'; }, 4000);
+};
+$('recheck').onclick = check;
+check();
+</script>
+</body>
+</html>

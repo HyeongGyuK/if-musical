@@ -17,6 +17,7 @@ const SHOW_NAME = '@@NAME@@';                         // 드라이브 폴더 이
 const NOTION_VIDEO_PAGE = '@@VIDEO@@';   // 노션 "전체 수업영상" 페이지
 const NOTION_SCHED_DB = '@@SCHED@@';     // 노션 일정표 데이터베이스
 // ====================
+const CODE_VERSION = '@@CODEVER@@';      // 사이트를 만들 때 자동으로 채워요 (사이트가 이 값으로 Apps Script가 최신인지 확인해요) — 고치지 마세요
 
 
 // 사이트 탭 이름 → 시트 탭 이름
@@ -45,6 +46,7 @@ const VOICE_HEAD = ['key', 'who', 'team', 'role', 'text', 'scene', 'fileId', 'mi
 
 function doGet(e) {
   const p = e.parameter || {};
+  if (p.action === 'version') return out_({ version: CODE_VERSION, show: SHOW_NAME });
   if (p.action === 'voiceList') return out_(voiceList_());
   if (p.action === 'voiceGet') return out_(voiceGet_(p.id));
   if (p.action === 'tracks') return out_(trackList_(p.fresh === '1'));
