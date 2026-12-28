@@ -31,6 +31,7 @@ core/apps-script/Code.template.gs
 shows/<dir>/ show.js config.js staging.html manifest.webmanifest icon-192/512.png apple-touch-icon.png hub-guide.html practice-guide.html README.md
 site/        index.html(공연 목록, shows.json 읽음) new-show.html(새 공연 zip 만들기)
 tools/build.js   core → _site/<dir>/, 그 위에 shows/<dir>/ 덮어쓰기, apps-script/Code.gs·version.json 생성, shows.json
+tools/check.js   매일 자동 점검 (.github/workflows/check.yml, 한국 08:17). 읽기만. 기록이 공개되니 이름·일정 내용은 찍지 않기
 tests/       gas-server.js(가짜 Apps Script) sample-data.json smoke.py features.py(이어듣기·오프라인·큐시트 MR·내 등장 큐)
 docs/        사람용 기록 (사이트엔 안 올라감)
 ```
@@ -97,4 +98,5 @@ python3 tests/features.py      # 새 기능 + 오프라인. 서버를 스스로 
 
 2026-12-28에 만듦: 모두 받아두기, 큐시트 MR 재생, 내 등장 큐, MR·AR 전곡 이어듣기, 새 주소 공지 문구.
 공연 전에 할 일은 실제 기기 확인(아이폰·공연장 노트북에서 받기 → 비행기 모드 → 재생)과 버그 수정만. 썸데이 리허설(01-09) 뒤로는 새 기능을 넣지 않기.
-공연 뒤: 매일 자동 점검(Actions), 예전 저장소 → 새 주소 리다이렉트(+ 예전 서비스워커 정리), 두 공연 기록 보관 모드·`ended:true`, (선택) Apps Script 공통 라이브러리 — 요청 지연·PropertiesService 분리 문제로 공연 뒤로 미뤘어요.
+매일 자동 점검도 만듦(노션 연동은 부르면 실제로 맞추기가 돌아서 점검에 안 넣음). 공연이 끝나 `ended:true`면 건너뜀.
+공연 뒤: 예전 저장소 → 새 주소 리다이렉트(+ 예전 서비스워커 정리), 두 공연 기록 보관 모드·`ended:true`, (선택) Apps Script 공통 라이브러리 — 요청 지연·PropertiesService 분리 문제로 공연 뒤로 미뤘어요.
