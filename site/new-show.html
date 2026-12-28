@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>새 공연 허브 만들기 · IF Musical</title>
+<meta name="robots" content="noindex">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;background:#f6f6f7;color:#141416;word-break:keep-all;font-size:15px;line-height:1.55}
+.wrap{max-width:760px;margin:0 auto;padding:24px 16px 80px}
+h1{font:700 24px Georgia,"Apple SD Gothic Neo",serif;margin:0 0 4px}
+.sub{color:#77767b;margin:0 0 18px;font-size:14px}
+.card{background:#fff;border:1px solid #e8e7ea;border-radius:16px;padding:16px;margin:0 0 12px}
+.card h2{font-size:15px;margin:0 0 10px}.card h2 small{color:#77767b;font-weight:400;font-size:12.5px;margin-left:6px}
+label{display:block;font-size:13px;color:#4a4a50;margin:0 0 10px}
+input[type=text],input[type=url],textarea{width:100%;border:1px solid #dcdbe0;border-radius:10px;padding:8px 10px;font:inherit;background:#fcfcfd;margin-top:3px}
+textarea{min-height:110px;font:13.5px ui-monospace,Menlo,Consolas,monospace;line-height:1.5}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+@media(max-width:560px){.row{grid-template-columns:1fr}}
+.hint{font-size:12.5px;color:#77767b;margin:-4px 0 10px}
+.colors{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.colors label{display:flex;align-items:center;gap:8px;margin:0}
+input[type=color]{width:44px;height:34px;border:1px solid #dcdbe0;border-radius:8px;padding:2px;background:#fff}
+.preview{display:flex;align-items:center;gap:14px;border-radius:18px;padding:18px;color:#fff;margin-top:12px;min-height:90px}
+.preview .ic{width:56px;height:56px;border-radius:14px;flex:none}
+.preview b{display:block;font-size:21px}.preview small{opacity:.8}
+.swatches{display:flex;gap:3px;margin-top:8px;flex-wrap:wrap}.swatches i{width:22px;height:22px;border-radius:5px;border:1px solid rgba(0,0,0,.08)}
+.btn{border:0;background:#141416;color:#fff;border-radius:12px;padding:12px 18px;font:inherit;font-weight:700;cursor:pointer}
+.btn.l{background:#fff;color:#141416;border:1px solid #dcdbe0;font-weight:500}
+.found{font-size:13px;background:#f1f8f3;border:1px solid #cfe8d6;color:#2b6a3f;border-radius:10px;padding:8px 12px;margin:8px 0 0}
+.warn{font-size:13px;background:#fff6ea;border:1px solid #f3dcc0;color:#7a3b10;border-radius:10px;padding:8px 12px;margin:8px 0 0}
+.err{color:#c92a2a;font-size:13.5px;margin:8px 0 0}
+pre{background:#141416;color:#e8e8ea;border-radius:12px;padding:12px;font-size:12px;overflow:auto;max-height:320px}
+.steps li{margin:0 0 6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>새 공연 허브 만들기</h1>
+  <p class="sub">여기서 공연 정보를 넣으면 <b>shows/&lt;폴더&gt;</b>에 넣을 파일과 데이터 시트를 zip으로 만들어 드려요. 입력한 내용은 이 브라우저 밖으로 나가지 않아요.</p>
+
+  <div class="card">
+    <h2>1. 공연 이름</h2>
+    <div class="row">
+      <label>공연 이름 (한글)<input type="text" id="name" placeholder="예: 렌트"></label>
+      <label>영어 이름 (첫 화면·로고)<input type="text" id="en" placeholder="예: RENT"></label>
+      <label>폴더 이름 (주소에 들어가요 · 영어 소문자)<input type="text" id="dir" placeholder="예: rent"></label>
+      <label>기간 · 장소 (첫 화면에 보여요)<input type="text" id="period" placeholder="예: 2027.05.15 ~ 05.16 · ○○아트홀"></label>
+      <label>단체 이름<input type="text" id="troupe" value="IF Musical"></label>
+      <label>로고 글자 (2~3자)<input type="text" id="logo" value="IF" maxlength="4"></label>
+    </div>
+    <p class="hint">기기 저장 이름 앞말은 폴더 이름으로 자동으로 정해요 (예: <code>rent-</code>). 한 번 올린 뒤에는 바꾸지 마세요.</p>
+  </div>
+
+  <div class="card">
+    <h2>2. 색</h2>
+    <div class="colors">
+      <label><input type="color" id="accent" value="#4c8dff"> 메인 색</label>
+      <label><input type="color" id="dark" value="#16192a"> 어두운 색 (배경·글자)</label>
+    </div>
+    <div class="preview" id="pv"><canvas class="ic" id="pvIcon" width="112" height="112"></canvas><div><small id="pvEn"></small><b id="pvName"></b><small id="pvPeriod"></small></div></div>
+    <div class="swatches" id="sw"></div>
+  </div>
+
+  <div class="card">
+    <h2>3. 동선·대본 정리본<small>선택 · 있으면 넘버와 배역을 자동으로 채워요</small></h2>
+    <input type="file" id="stg" accept=".html,.htm">
+    <div id="stgInfo"></div>
+  </div>
+
+  <div class="card">
+    <h2>4. 넘버<small>한 줄에 하나 · 번호. 제목 | 줄임말 | 막</small></h2>
+    <textarea id="songs" placeholder="1. Seasons of Love | 시즌스 | 1&#10;2. La Vie Boheme | 라비 | 1&#10;3. Take Me or Leave Me | | 2"></textarea>
+    <p class="hint">줄임말은 팀이 일정·영상 제목에 쓰는 이름이에요 (여러 개면 / 로 나눠요). 막은 1 또는 2.</p>
+  </div>
+
+  <div class="card">
+    <h2>5. 배역<small>한 줄에 하나 · 캐스팅 표의 행이 돼요</small></h2>
+    <textarea id="roles" placeholder="마크&#10;로저&#10;미미"></textarea>
+  </div>
+
+  <div class="card">
+    <h2>6. 일정 · 장소<small>선택</small></h2>
+    <label>공연 날짜 (한 줄에 한 회 · 날짜 시간 장소)<textarea id="shows" style="min-height:70px" placeholder="2027-05-15 19:00 ○○아트홀&#10;2027-05-16 15:00 ○○아트홀"></textarea></label>
+    <div class="row">
+      <label>연습실 이름<input type="text" id="venue" placeholder="예: 이프연습실"></label>
+      <label>팀 공용 드라이브 폴더 링크<input type="url" id="folder" placeholder="https://drive.google.com/drive/folders/…"></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>7. 노션 연동<small>선택 · 비워 두면 노션 없이 써요</small></h2>
+    <label>노션 "전체 수업영상" 페이지 링크<input type="url" id="nVideo" placeholder="https://www.notion.so/…"></label>
+    <label>노션 일정표 데이터베이스 링크<input type="url" id="nSched" placeholder="https://www.notion.so/…?v=…"></label>
+    <p class="hint">노션 토큰(ntn_…)은 여기에 넣지 않아요. 나중에 Apps Script의 스크립트 속성에만 넣어요.</p>
+  </div>
+
+  <div class="card">
+    <button class="btn" id="make">📦 zip 만들기</button> <button class="btn l" id="peek">show.js 미리 보기</button>
+    <p class="err" id="err"></p>
+    <pre id="out" hidden></pre>
+  </div>
+
+  <div class="card">
+    <h2>다음에 할 일</h2>
+    <ol class="steps">
+      <li>zip을 풀어 <b>shows/&lt;폴더&gt;</b>를 if-musical 저장소의 <b>shows/</b> 안에 넣어요.</li>
+      <li>zip 안의 <b>설정 순서.txt</b>대로 구글 시트 · Apps Script를 만들고, 웹 앱 주소를 <b>config.js</b>에 넣어요.</li>
+      <li><code>git add shows/&lt;폴더&gt;</code> → commit → push. 1~2분 뒤 첫 화면에 새 공연이 나와요.</li>
+    </ol>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const val = id => $(id).value.trim();
+
+// ── 색: 메인 색·어두운 색 → 허브가 쓰는 18가지 색 ──
+const hex2 = h => { h = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
+const toHex = a => '#' + a.map(x => Math.round(Math.max(0, Math.min(255, x))).toString(16).padStart(2, '0')).join('');
+const mix = (a, b, t) => toHex(hex2(a).map((x, i) => x + (hex2(b)[i] - x) * t));
+function themeMap(A, D) {
+  const W = '#ffffff', K = '#000000';
+  return {
+    c9a45c: A, faf5ea: mix(A, W, .93), efe4cc: mix(A, W, .8), '9a7b3c': mix(A, K, .2), '7a5c12': mix(A, K, .35), e9d6a8: mix(A, W, .6), f7efdd: mix(A, W, .87),
+    '3a2f1c': mix(A, K, .65), '3a332a': mix(D, W, .12), '2c2620': mix(mix(D, A, .1), W, .05), '4a4136': mix(D, W, .2), '8a6d2b': mix(A, K, .25),
+    fcfbf8: mix(D, W, .985), '8f8a80': mix(D, W, .5), cfcac0: mix(D, W, .75), '1b1a1c': D, f1efe9: mix(D, W, .94), e8e4da: mix(D, W, .9)
+  };
+}
+
+// ── 아이콘 (캔버스로 그려요) ──
+function drawIcon(cv, size) {
+  const A = $('accent').value, D = $('dark').value, c = cv.getContext('2d'), s = size;
+  cv.width = cv.height = s;
+  c.fillStyle = D; c.fillRect(0, 0, s, s);
+  const g = c.createRadialGradient(s * .85, s * .15, 0, s * .85, s * .15, s * .9); g.addColorStop(0, A + 'cc'); g.addColorStop(1, A + '00');
+  c.fillStyle = g; c.fillRect(0, 0, s, s);
+  c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const t = (val('logo') || 'IF').slice(0, 4);
+  c.font = `700 ${Math.round(s * (t.length > 2 ? .3 : .38))}px Georgia, serif`;
+  c.fillText(t, s / 2, s / 2 + s * .02);
+}
+function preview() {
+  const A = $('accent').value, D = $('dark').value;
+  $('pv').style.background = `linear-gradient(135deg,${D} 55%,${A})`;
+  $('pvEn').textContent = val('en') || 'ENGLISH NAME'; $('pvName').textContent = val('name') || '공연 이름'; $('pvPeriod').textContent = val('period') || '연습 중';
+  drawIcon($('pvIcon'), 112);
+  $('sw').innerHTML = Object.values(themeMap(A, D)).map(c => `<i style="background:${c}"></i>`).join('');
+}
+['accent', 'dark', 'name', 'en', 'period', 'logo'].forEach(id => $(id).addEventListener('input', preview));
+$('en').addEventListener('input', () => { if (!$('dir').dataset.touched) $('dir').value = val('en').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); });
+$('dir').addEventListener('input', () => { $('dir').dataset.touched = '1'; });
+preview();
+
+// ── 정리본 읽기 (동선·대본 편집기에서 저장한 HTML) ──
+let STG = null;
+function htmlToText(h) { const d = new DOMParser().parseFromString('<div>' + String(h).replace(/<br\s*\/?>/gi, ' ') + '</div>', 'text/html'); return d.body.textContent.replace(/\s+/g, ' ').trim(); }
+function stagingState(html) {
+  let m = html.match(/__EMBEDDED_STATE__\s*=\s*JSON\.parse\(decodeURIComponent\("([^"]+)"\)\)/);
+  if (m) return JSON.parse(decodeURIComponent(m[1]));
+  m = html.match(/__EMBEDDED_STATE__\s*=\s*JSON\.parse\(("(?:[^"\\]|\\.)*")\)/);
+  if (m) return JSON.parse(JSON.parse(m[1]));
+  throw new Error('정리본 데이터를 찾지 못했어요. 동선·대본 편집기에서 저장한 HTML 파일인지 확인해 주세요.');
+}
+let FORMAT = 'kinky';
+$('stg').addEventListener('change', async () => {
+  const f = $('stg').files[0]; if (!f) return;
+  const box = $('stgInfo');
+  try {
+    const html = await f.text(), st = stagingState(html);
+    STG = { file: f, html };
+    const songs = new Map(), roles = new Map(); let mRoles = 0;
+    const tabs = st.tabs || [];
+    tabs.forEach(tab => (tab.blocks || []).forEach(bl => (bl.lines || []).forEach(l => {
+      const role = htmlToText(l.role || '');
+      const m = role.match(/^M\s*(\d+)(?:-\d+)?\.?\s*(.*)$/);           // 썸데이식: 배역 칸 "M3. 동물처럼"
+      if (m) { mRoles++; if (!songs.has(+m[1]) && m[2]) songs.set(+m[1], m[2].replace(/\s+[-–—]\s+.*$/, '').replace(/\s*\(.*?\)\s*$/, '').trim()); return; }
+      if (l.type === 'box') {                                             // 킹키부츠식: "🎵 SONG 4. LAND OF LOLA" 상자
+        const b = htmlToText(l.text).replace(/^🎵\s*/, '').match(/^SONG\s*\.?\s*(\d+)\s*[.:]?\s*(.+?)(?:\s*\(대본[^)]*\))?$/i);
+        if (b && !songs.has(+b[1])) songs.set(+b[1], b[2].replace(/\s+[-–—]\s+.*$/, '').trim());   // "제목 - 찰리" 의 부르는 사람은 빼요
+        return;
+      }
+      if (role && !/^[(（]/.test(role) && !/^\d/.test(role) && role.length <= 12)
+        role.split(/[,·/&]+/).map(x => x.trim()).filter(x => x && !/^(ALL|모두|합창|코러스|다같이|전원|앙상블|전체)$/i.test(x)).forEach(r => roles.set(r, (roles.get(r) || 0) + 1));
+    })));
+    FORMAT = mRoles >= 2 ? 'someday' : 'kinky';
+    const sl = [...songs.entries()].sort((a, b) => a[0] - b[0]);
+    const rl = [...roles.entries()].filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]).map(([r]) => r);
+    if (sl.length && !val('songs')) $('songs').value = sl.map(([n, t], i) => `${n}. ${t} | | ${i < sl.length / 2 ? 1 : 2}`).join('\n');
+    if (rl.length && !val('roles')) $('roles').value = rl.join('\n');
+    if (!val('name') && st.meta && st.meta.title) { $('name').value = htmlToText(st.meta.title).replace(/^뮤지컬\s*/, '').replace(/[「」『』]/g, '').split(/\s/)[0]; preview(); }
+    box.innerHTML = `<div class="found">✅ ${esc(f.name)} — 장면 ${tabs.length}개 · 넘버 ${sl.length}개 · 배역 ${rl.length}명을 찾았어요. 형식: ${FORMAT === 'someday' ? '배역 칸 "M3. 제목" = 노래 시작' : '"🎵 SONG 3. 제목" 상자 = 노래 시작'}</div>` +
+      (sl.length ? '' : '<div class="warn">넘버를 찾지 못했어요. 4번에 직접 적어 주세요.</div>') +
+      '<div class="warn">자동으로 채운 넘버의 <b>막(1/2)</b>은 반씩 나눠 짐작한 거예요. 맞게 고쳐 주세요.</div>';
+  } catch (e) { STG = null; box.innerHTML = `<div class="warn">${esc(e.message)}</div>`; }
+});
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ── 넘버 → 곡 찾기 규칙 ──
+function parseSongs() {
+  return val('songs').split(/\n/).map(l => l.trim()).filter(Boolean).map(l => {
+    const [a, k = '', act = ''] = l.split('|').map(x => x.trim());
+    const m = a.match(/^M?\s*(\d+)\s*[.):]?\s*(.+)$/i);
+    if (!m) throw new Error(`넘버 줄 "${l}" — "번호. 제목" 으로 적어 주세요.`);
+    return { n: +m[1], t: m[2].trim(), k: k.split('/').map(x => x.trim()).filter(Boolean), act: +act || 1 };
+  });
+}
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&');
+const loose = (s, sep) => reEsc(s.trim()).replace(/\s+/g, sep);                 // 띄어쓰기는 있어도 없어도
+const reOf = (x, sep) => '/' + [x.t, ...x.k].filter(Boolean).map(s => /^[a-z0-9 ]+$/i.test(s) && s.length <= 4 ? `\\b${loose(s, sep)}\\b` : loose(s, sep)).join('|') + '/i';
+const q = s => "'" + String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
+
+function buildShowJs() {
+  const name = val('name'), en = val('en'), dir = val('dir');
+  if (!name) throw new Error('공연 이름을 적어 주세요.');
+  if (!en) throw new Error('영어 이름을 적어 주세요.');
+  if (!/^[a-z0-9-]+$/.test(dir)) throw new Error('폴더 이름은 영어 소문자·숫자·- 만 써 주세요.');
+  if (['kinkyboots', 'someday'].includes(dir)) throw new Error('이미 있는 공연 폴더 이름이에요.');
+  const S = parseSongs(); if (!S.length) throw new Error('넘버를 하나 이상 적어 주세요.');
+  const dup = S.map(x => x.n).find((n, i, a) => a.indexOf(n) !== i); if (dup) throw new Error(`넘버 ${dup}번이 두 번 있어요.`);
+  const A = $('accent').value, D = $('dark').value, T = themeMap(A, D);
+  const byLen = S.slice().sort((a, b) => b.t.length - a.t.length);   // 긴 제목부터 (짧은 제목이 긴 제목 안에 들어 있어도 안 헷갈리게)
+  const roles = val('roles').split(/\n/).map(x => x.trim()).filter(Boolean);
+  const A1 = (cls, n) => `{ ${S.map(x => `${x.n}: ${cls(x)}`).join(', ')} }`;
+  const nv = (id) => { const m = val(id).match(/([0-9a-f]{32})(?:[?#]|$)/i) || val(id).replace(/-/g, '').match(/([0-9a-f]{32})/i); return m ? m[1].toLowerCase() : ''; };
+  return `// ${name} 허브 — 공연마다 다른 내용 (나머지 파일은 core/ 를 모든 공연이 같이 써요)
+// 새 공연 만들기 도구로 만들었어요. 고쳐도 돼요 — 단, store 는 한 번 올린 뒤 바꾸지 마세요.
+self.SHOW = {
+  period: ${q(val('period'))},   // 첫 화면(공연 목록)에 보여요
+  ended: false,        // 공연이 끝나면 true → 첫 화면에서 "지난 공연"으로
+  // Apps Script(Code.gs)에 들어가는 이 공연 설정 — 사이트를 만들 때 Code.gs에 자동으로 채워져요
+  appsScript: { notionVideoPage: ${q(nv('nVideo'))}, notionSchedDb: ${q(nv('nSched'))} },
+  store: ${q(dir + '-')},                   // 기기 저장소 이름 앞말 (다른 공연 허브와 섞이지 않게) — 바꾸지 마세요
+  name: ${q(name)}, en: ${q(en)}, slug: ${q(dir)},
+  themeColor: ${q(D)},
+  theme: { ${Object.entries(T).map(([k, v]) => `${/^\d/.test(k) ? q(k) : k}: ${q(v)}`).join(', ')} },
+  // 화면 글자
+  stagingLabel: '동선 정리본', stagingSub: '동선·대본 정리본',
+  musicLabel: '음악', musicSub: '넘버별 AR · MR', musicMeta: ${q(S.length + '곡 · AR · MR')}, musicTag: 'MUSIC · AR & MR', musicH: '음악',
+  notionSched: ${q(name + ' 일정표')},
+  castCols: { a: 'A팀', b: 'B팀', c: 'C팀' },
+  ex: { target: 'C팀', numbers: ${q(S.slice(0, 2).map(x => x.n).join(', ') + ' 또는 ' + S[0].t)}, mark: ${q((roles[0] || '주인공') + ' 등장')}, markLabel: ${q((roles[0] || '주인공') + ' 등장 / ' + S[0].t + ' 동선 수정')}, who: ${q(roles.slice(0, 2).join(', ') || '주인공')} },
+  // 넘버
+  nums: ${A1(x => q(x.t))},
+  numRe: ${A1(x => reOf(x, '\\s*'))},
+  music: {
+    trackMatch: 'title',           // 음원 파일 이름에서 곡 제목으로 넘버를 찾아요
+    pad: false,
+    nums: [
+${S.map(x => `  { n: ${x.n}, t: ${q(x.t)}, k: ${q(x.k.join(' · '))}, act: ${x.act} }`).join(',\n')}
+],
+    find: ${A1(x => q(x.t.slice(0, 12)))},
+    vre: ${A1(x => reOf(x, '\\s*'))},
+    trackRe: [${byLen.map(x => `[${x.n}, ${reOf(x, '\\s*_?')}]`).join(', ')}],
+    // 큐대사: 넘버 → [[구분, 큐]]  예) 3: [['', '잠시만요!']]
+    cues: {},
+    // 기타 음원(BGM·효과음) 큐: [파일 이름에서 찾을 말, 큐 종류, 큐, 이름]
+    etcCues: []
+  },
+  // 대사 연습
+  practice: {
+    scriptFormat: ${q(FORMAT)},       // 정리본 형식 (${FORMAT === 'someday' ? '배역 칸 "M3. 제목" = 노래 시작' : '"🎵 SONG 3. 제목" 상자 = 노래 시작'})
+    songNumFirst: ${FORMAT === 'someday'},
+    trackMatch: 'title',
+    sampleAction: ${q((roles[0] || '주인공') + '이(가) 무대 중앙으로 걸어 나온다.')},
+    songs: [
+${byLen.map(x => `  [${x.n}, ${reOf(x, '\\s*_?')}, ${q(x.t)}]`).join(',\n')}
+]
+  }
+};
+`;
+}
+
+function configJs() {
+  return `// 사이트 설정 — "설정 순서.txt" 대로 구글 시트와 Apps Script를 만든 뒤 아래 두 값을 채워 주세요.
+window.HUB_CONFIG = {
+  // Apps Script → 배포 → 웹 앱 URL (https://script.google.com/macros/s/..../exec)
+  scriptUrl: "",
+  // 팀원이 직접 고칠 구글 시트 주소
+  sheetUrl: "",
+
+  troupe: ${JSON.stringify(val('troupe') || 'IF Musical')},
+  show: ${JSON.stringify(val('en'))},
+  showKo: ${JSON.stringify(val('name'))},
+  logo: ${JSON.stringify(val('logo') || 'IF')}
+};
+// 팀 비밀번호·노션 토큰은 여기에 적지 마세요. Apps Script의 "스크립트 속성"에만 넣어요.
+`;
+}
+const manifest = () => JSON.stringify({
+  name: `${val('name')} · ${val('troupe') || 'IF Musical'} 허브`, short_name: val('name'),
+  description: `${val('troupe') || 'IF Musical'} ${val('name')} 공유 허브 — 일정, 동선·대본, 대사 연습, 음악`,
+  start_url: './index.html', scope: './', display: 'standalone', background_color: '#f6f6f7', theme_color: $('dark').value, lang: 'ko',
+  icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }]
+}, null, 2);
+const pngOf = size => new Promise(res => { const c = document.createElement('canvas'); drawIcon(c, size); c.toBlob(res, 'image/png'); });
+
+// 데이터 시트 (구글 시트로 가져올 xlsx)
+function sheetXlsx(songs, roles) {
+  const wb = XLSX.utils.book_new();
+  const add = (title, head, rows = []) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([head, ...rows]), title);
+  add('일정', ['날짜 (date)', '시작 (start)', '종료 (end)', '내용 (title)', '장소 (place)', '종류 (kind)', '대상 (target)', '참석 (attend)', '진행 넘버 (numbers)', '메모 (note)', 'id']);
+  add('악보·음악', ['번호 (no)', '곡 제목 (title)', '악보 링크 (drive)', '음원 링크 (audio)', '메모 (note)', 'id']);
+  add('연습영상', ['날짜 (date)', '제목 (title)', '영상 링크 (url)', '관련 넘버 (numbers)', 'id']);
+  add('캐스팅', ['순서 (no)', '배역 (role)', 'A팀 (a)', 'B팀 (b)', 'C팀 (c)', '전 팀 공통 (all)', '비고 (note)', 'id'], roles.map((r, i) => [i + 1, r, '', '', '', '', '', 'c' + (i + 1)]));
+  const shows = val('shows').split(/\n/).map(l => l.trim()).filter(Boolean).map((l, i) => { const m = l.match(/^(\d{4}[-./]\d{1,2}[-./]\d{1,2})\s*(\d{1,2}:\d{2})?\s*(.*)$/); return m ? [m[1].replace(/[./]/g, '-'), m[2] || '', m[3] || '', '', 's' + (i + 1)] : null; }).filter(Boolean);
+  add('공연일정', ['날짜 (date)', '시간 (time)', '장소 (venue)', '메모 (note)', 'id'], shows);
+  add('정보·링크', ['항목 (label)', '내용 (value)', '링크 (url)', 'id'], val('folder') ? [['공용 드라이브', '팀 자료 폴더', val('folder'), 'i1']] : []);
+  add('기본정보', ['연습실 이름 (venue)', '팀 · 연출 (director)', '지도 링크 (map)', '공용 드라이브 폴더 링크 (folder)', 'D-day 항목 이름 (m_label)', 'D-day 항목 날짜 (m_date)', 'id'], [[val('venue'), val('troupe'), '', val('folder'), '', '', 'settings']]);
+  add('비공개', ['연습실 비밀번호 (door)', '기타 메모 (memo)', 'id']);
+  return XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+}
+
+function setupTxt(dir, name, hasNotion) {
+  return `${name} 허브 — 설정 순서
+==============================
+
+1) 데이터 시트
+   - 구글 드라이브에서 "${name}-hub-data.xlsx" 를 올린 뒤, 열어서 [파일 → Google 스프레드시트로 저장].
+   - 그 시트 주소를 shows/${dir}/config.js 의 sheetUrl 에 붙여 넣어요.
+   - 시트를 팀원과 "링크가 있는 사용자 — 편집자"로 공유해요.
+
+2) Apps Script
+   - 그 구글 시트에서 [확장 프로그램 → Apps Script].
+   - Code.gs 내용을 모두 지우고, 공연을 올린 뒤 생기는 아래 주소의 내용을 통째로 붙여 넣고 저장해요.
+     https://hyeonggyuk.github.io/if-musical/${dir}/apps-script/Code.gs
+     (아직 안 올렸으면: 3번을 먼저 하고 돌아와요)
+   - [배포 → 새 배포 → 유형: 웹 앱], 실행: 나, 액세스: 모든 사용자 → 배포 → 권한 허용.
+   - 나온 웹 앱 URL(…/exec)을 shows/${dir}/config.js 의 scriptUrl 에 붙여 넣어요.
+${hasNotion ? `   - [프로젝트 설정 → 스크립트 속성]에 NOTION_TOKEN = 노션 통합 토큰(ntn_…) 추가.
+     노션에서 "전체 수업영상" 페이지와 일정표 데이터베이스를 그 통합에 [연결]해 둬요.
+   - 편집기에서 함수 setupNotionSync 를 한 번 실행하면 5분마다 노션과 맞춰요.
+` : `   - 노션 연동은 꺼져 있어요. 나중에 쓰려면 shows/${dir}/show.js 의 appsScript 칸에 노션 링크의 32자리 ID를 넣어요.
+`}   - 함수 setupBackup 을 한 번 실행하면 매주 시트를 자동 백업해요.
+   - 음원은 드라이브에 "${name} 음원" 폴더(안에 MR / AR 폴더)로 올리면 음악 탭에 자동으로 나와요.
+     다른 이름 폴더를 쓰려면 스크립트 속성 TRACK_FOLDER_ID = 그 폴더 ID.
+
+3) 올리기 (cmd)
+   cd C:\\Users\\김형규\\kinky\\if-musical
+   (zip 안의 shows\\${dir} 폴더를 여기 shows\\ 안에 넣은 뒤)
+   git add shows/${dir}
+   git commit -m "${name} 허브 추가"
+   git push
+   → 1~2분 뒤 https://hyeonggyuk.github.io/if-musical/${dir}/
+   → config.js 를 채운 뒤에는: git add shows/${dir}/config.js → commit → push
+
+4) 확인
+   - 첫 화면 https://hyeonggyuk.github.io/if-musical/ 에 새 공연 카드가 보여요.
+   - 동선·대본 정리본이 없으면 shows/${dir}/staging.html 을 나중에 편집기에서 저장한 파일로 바꿔요.
+   - 큐대사는 show.js 의 music.cues 에 적으면 음악 탭·대사 연습·큐시트에 같이 나와요.
+
+지켜야 할 것: 악보·음원은 저장소에 올리지 않아요(드라이브에만). 노션 토큰은 스크립트 속성에만.
+`;
+}
+
+async function guide(file, roles, songs) {
+  try {
+    let t = await (await fetch('someday/' + file, { cache: 'no-cache' })).text();
+    const r = (a, b) => { t = t.split(a).join(b); };
+    r('8차 ', ''); r('8차', ''); r('SOMEDAY', val('en')); r('썸데이', val('name'));
+    [['연수', roles[0]], ['지해', roles[1]], ['이암', roles[2]], ['보드카', songs[1] ? songs[1].t : songs[0].t]].forEach(([a, b]) => { if (b) r(a, b); });
+    return t;
+  } catch (e) { return null; }
+}
+
+async function placeholderStaging(name) {
+  return `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>${esc(name)} 동선·대본</title></head><body style="font-family:sans-serif;padding:40px;color:#555">
+<p>아직 동선·대본 정리본이 없어요. 편집기에서 저장한 HTML 파일로 이 파일(staging.html)을 바꿔 주세요.</p>
+<script>window.__EMBEDDED_STATE__ = JSON.parse("{\\"tabs\\":[],\\"meta\\":{\\"title\\":\\"${esc(name)}\\"},\\"lastSavedAt\\":0}");<\/script></body></html>`;
+}
+
+$('peek').onclick = () => { $('err').textContent = ''; try { $('out').textContent = buildShowJs(); $('out').hidden = false; } catch (e) { $('err').textContent = e.message; } };
+$('make').onclick = async () => {
+  $('err').textContent = '';
+  try {
+    const showJs = buildShowJs(), dir = val('dir'), name = val('name');
+    try { const L = await (await fetch('shows.json', { cache: 'no-cache' })).json(); if (L.some(x => x.dir === dir)) throw new Error(`"${dir}" 폴더는 이미 있어요. 다른 이름을 써 주세요.`); } catch (e) { if (/이미 있어요/.test(e.message)) throw e; }
+    const songs = parseSongs(), roles = val('roles').split(/\n/).map(x => x.trim()).filter(Boolean);
+    const z = new JSZip(), F = z.folder('shows').folder(dir);
+    F.file('show.js', showJs);
+    F.file('config.js', configJs());
+    F.file('manifest.webmanifest', manifest());
+    F.file('staging.html', STG ? STG.html : await placeholderStaging(name));
+    F.file('icon-192.png', await pngOf(192)); F.file('icon-512.png', await pngOf(512)); F.file('apple-touch-icon.png', await pngOf(180));
+    for (const g of ['hub-guide.html', 'practice-guide.html']) { const t = await guide(g, roles, songs); if (t) F.file(g, t); }
+    F.file('README.md', `# ${name} — ${val('troupe') || 'IF Musical'} 공유 허브\n\n- 사이트: https://hyeonggyuk.github.io/if-musical/${dir}/\n- 설정 순서는 zip에 같이 들어 있던 "설정 순서.txt"를 보세요.\n`);
+    z.file(`${name}-hub-data.xlsx`, sheetXlsx(songs, roles));
+    z.file('설정 순서.txt', setupTxt(dir, name, !!(val('nVideo') || val('nSched'))).replace(/\n/g, '\r\n'));
+    const blob = await z.generateAsync({ type: 'blob' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${dir}-새공연.zip`; document.body.appendChild(a); a.click(); a.remove();
+    $('out').textContent = showJs; $('out').hidden = false;
+  } catch (e) { $('err').textContent = e.message; }
+};
+</script>
+</body>
+</html>
