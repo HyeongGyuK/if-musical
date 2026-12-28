@@ -53,6 +53,7 @@ docs/        사람용 기록 (사이트엔 안 올라감)
 - `HubLib`: `files`(드라이브 음원 목록 `load/cached/of(n,kind)/stored/blob/url`), `loadState()`(정리본: 공유본·파일 중 최신, 오프라인이면 기기에 받아둔 공유본), `sharedGet/sharedPut`, `gasJSON`, `trackNum`, `code`. music·cuesheet·mycue·offline이 `hublib.js?v=N`으로 불러요 — 고치면 **네 파일의 N을 같이** 올리기. practice.html은 자기 코드를 따로 써요(음원 저장소 `kb-tracks`는 공유).
 - **50MB 넘는 음원은 Apps Script가 못 내줘요**(100MB대 WAV에서 확인, 40MB는 됨). `files.tooBig()`로 걸러 안내만 함 → 드라이브에 MP3로 바꿔 올리게 하기.
 - `files.flow()`: 전체 파일이 있으면 `8-1` 같은 조각은 이어듣기에서 뺌.
+- 이어듣기 버전 고르기: `mSkip`(기기 저장, `종류|파일이름`)에 있는 파일은 이어듣기에서 뺌. 파일이 여럿인 넘버만 목록에 나옴(`multi()`).
 - music.html 이어듣기: `Q`(on, kind, act, list, i, loop), `queueStart/queuePlay/queueStep/queueFollow`. 다음 곡은 미리 받고, 못 받은 곡은 건너뜀. BGM·효과음(넘버 0)은 이어듣기에 안 들어감.
 - cuesheet.html 진행 모드 재생: `PL`, `plCue/plPlay/plStop/plFade`. **자동 재생은 일부러 안 함**(▶를 눌러야 나옴), 다음 큐로 넘겨도 계속 재생. 큐마다 고른 음원은 `cue-pick`. 아이폰은 volume을 못 바꿔 "서서히 끄기"를 숨김. 진행 모드 동안 `fullFrame()`이 허브 iframe을 화면 전체로.
 - offline.html 모두 받아두기: index.html·app.js에서 `?v=`와 `*_V` 숫자를 읽어 같은 주소로 Cache(`SP+'kb-hub-v1'`, sw.js와 같은 이름)에 저장 + 공유본(`kb-staging`) + 음원(`kb-tracks`). 그래서 **`const XXX_V = 숫자` 형식을 바꾸면 안 돼요.** 새 화면을 만들면 `pageList()`에도 추가.

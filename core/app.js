@@ -39,7 +39,7 @@ const PRACTICE_V = 20;
 const MYCUE_V = 2;   // mycue.html을 바꿔 올릴 때
 const OFFLINE_V = 2; // offline.html을 바꿔 올릴 때
 const CUES_V = 3;    // cuesheet.html을 바꿔 올릴 때 숫자를 올려주세요
-const MUSIC_V = 6;   // music.html을 바꿔 올릴 때 숫자를 올려주세요 // practice.html을 바꿔 올릴 때 숫자를 올려주세요
+const MUSIC_V = 7;   // music.html을 바꿔 올릴 때 숫자를 올려주세요 // practice.html을 바꿔 올릴 때 숫자를 올려주세요
 const TABS = [['home','홈'], ...Object.entries(S).filter(([k,v]) => !v.hideTab).map(([k,v]) => [k, v.label])];
 
 let items = [], authed = true, pw = '';

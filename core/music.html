@@ -47,6 +47,9 @@ button,select,input{font:inherit;color:inherit}
 .mini .q{border:0;background:#333;color:#fff;border-radius:10px;min-width:38px;height:38px;font-size:14px;cursor:pointer;flex:none}
 .mini .q[aria-pressed="true"]{background:var(--gold);color:#111}
 .card.now{outline:2px solid var(--gold)}
+.qpick{border:1px solid var(--line);border-radius:12px;background:#fafafa;padding:10px 12px;margin-top:10px}
+.qpick b{display:block;font-size:14px;margin-top:10px}.qpick label{display:flex;gap:8px;align-items:center;padding:6px 0;font-size:14px;cursor:pointer}
+.qpick input{width:18px;height:18px;flex:none;accent-color:#111}
 /* 상세 */
 .dhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .dhead select{flex:1;min-width:180px;border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:#fff;font-weight:700}
@@ -92,8 +95,10 @@ button,select,input{font:inherit;color:inherit}
       <div class="stat" id="stat" style="margin-top:8px">구글 드라이브에서 불러오는 중…</div>
       <div class="qrow">
         <button class="btn mr" id="qMr">▶ MR 전체 이어듣기</button><button class="btn" id="qAr">▶ AR 전체 이어듣기</button>
+        <button class="btn hidden" id="qPickBtn" aria-expanded="false">🎚 버전 고르기</button>
         <span class="stat" id="qInfo"></span>
       </div>
+      <div class="qpick hidden" id="qPick"></div>
     </div>
     <div id="list"></div>
   </section>
@@ -261,7 +266,30 @@ async function playFile(n, f, opt = {}) {
 // ── 처음부터 끝까지 이어듣기 (MR만 / AR만) ──
 // 넘버 순서대로, 한 넘버에 파일이 여럿이면(1-1, 1-2 / 느린·빠른) 모두 이어서 (전체 파일이 있으면 조각은 빼고). 1막·2막을 고르면 그 막만.
 const Q = { on: false, kind: '', act: 0, list: [], i: 0, loop: store.get('mLoop', false) === true, busy: 0 };
-const queueList = (kind, a) => NUMS.filter(x => !a || x.act === a).flatMap(x => files.flow(x.n, kind).map(f => ({ n: x.n, f })));
+// 버전이 여럿인 곡(남/여, 배역별 …)에서 이어듣기에 뺄 파일. 이 기기에 기억해요 (다시 올려도 이어지게 파일 이름으로)
+let skip = store.get('mSkip', []) || [];
+const skipKey = f => f.kind + '|' + String(f.name).normalize('NFC').replace(/\.\w+$/, '');
+const queueList = (kind, a) => NUMS.filter(x => !a || x.act === a).flatMap(x => files.flow(x.n, kind).filter(f => !skip.includes(skipKey(f))).map(f => ({ n: x.n, f })));
+const multi = () => ['mr', 'ar'].flatMap(k => NUMS.map(x => ({ x, k, list: files.flow(x.n, k) })).filter(g => g.list.length > 1));
+function pickUI(keepList) {   // keepList: 고르는 중에는 목록을 다시 그리지 않아요 (키보드 위치 유지)
+  const G = multi(); el('qPickBtn').classList.toggle('hidden', !G.length);
+  const off = G.reduce((a, g) => a + g.list.filter(f => skip.includes(skipKey(f))).length, 0);
+  el('qPickBtn').textContent = `🎚 버전 고르기${off ? ` (${off}개 뺌)` : ''}`;
+  if (keepList) return;
+  el('qPick').innerHTML = `<span class="stat">파일이 여러 개인 곡이에요. 체크한 것만 이어듣기에 나와요. 이 기기에만 기억해요.</span>` + G.map(g => `<b>${code(g.x.n)} ${esc(g.x.t)}${g.k === 'ar' ? ' · AR' : ''}</b>` + g.list.map(f => `<label><input type="checkbox" data-skip="${esc(skipKey(f))}" ${skip.includes(skipKey(f)) ? '' : 'checked'}><span>${esc(f.label || f.name)}${durs[f.id] ? ` <span class="blank">${mmss(durs[f.id])}</span>` : ''}</span></label>`).join('')).join('');
+}
+el('qPickBtn').onclick = () => { const h = el('qPick').classList.toggle('hidden'); el('qPickBtn').setAttribute('aria-expanded', !h); pickUI(); };
+el('qPick').onchange = e => {
+  const k = e.target.dataset.skip; if (!k) return;
+  skip = e.target.checked ? skip.filter(x => x !== k) : [...skip, k]; store.set('mSkip', skip);
+  if (Q.on && Q.list[Q.i]) {   // 듣는 중에 바꾸면: 지금 곡은 그대로 두고 다음 곡부터 반영
+    const cur = Q.list[Q.i], all = NUMS.filter(x => !Q.act || x.act === Q.act).flatMap(x => files.flow(x.n, Q.kind)).map(f => f.id), at = all.indexOf(cur.f.id);
+    const L = queueList(Q.kind, Q.act); let i = L.findIndex(x => x.f.id === cur.f.id);
+    if (i < 0) { i = L.filter(x => all.indexOf(x.f.id) < at).length; L.splice(i, 0, cur); }
+    Q.list = L; Q.i = i;
+  }
+  queueUI();
+};
 const queueMissing = (kind, a) => NUMS.filter(x => (!a || x.act === a) && !files.of(x.n, kind).length);
 function queueStart(kind) {
   const list = queueList(kind, act);
@@ -308,6 +336,7 @@ el('qMr').onclick = () => queueStart('mr'); el('qAr').onclick = () => queueStart
 el('qPrev').onclick = () => queueStep(-1); el('qNext').onclick = () => queueStep(1);
 el('qLoop').onclick = () => { Q.loop = !Q.loop; store.set('mLoop', Q.loop); ui(); toast(Q.loop ? '🔁 끝나면 처음부터 다시 틀어요' : '한 번만 틀어요'); };
 function queueUI() {
+  pickUI(el('qPick').contains(document.activeElement));
   for (const [id, k] of [['qMr', 'mr'], ['qAr', 'ar']]) {
     const n = queueList(k, act).length, on = Q.on && Q.kind === k;
     el(id).textContent = `${on ? '🔊' : '▶'} ${k.toUpperCase()} ${act ? act + '막' : '전체'} 이어듣기${n ? ` (${n})` : ''}`; el(id).classList.toggle('on', on); el(id).disabled = !n;

@@ -66,6 +66,11 @@ def run(pw, show):
         big = pg.evaluate("(async()=>{const t0=Date.now();try{await HubLib.files.blob({id:'zz',name:'z.wav',size:160e6});return 'x'}catch(e){return e.message+(Date.now()-t0<1500?'':' 느림')}})()")
         check('너무 큰 파일은 바로 안내', '너무 커요' in big and '느림' not in big, big)
         pg.click('#qLoop'); pg.click('#miniX'); check('닫으면 이어듣기 끝', pg.inner_text('#qInfo') == '' and pg.evaluate('__a.paused'))
+        if show == 'someday':
+            pg.click('#qPickBtn'); pg.click('#qPick label:has-text("이암")'); pg.reload()
+            pg.wait_for_function("document.getElementById('qMr').textContent.includes('(')", timeout=15000)
+            got = listen('#qMr'); check('버전 고르기 (새로고침 뒤에도)', got == [1, 3, 9], f"{got} {pg.inner_text('#qPickBtn')}")
+            pg.click('#qPickBtn'); pg.screenshot(path='/tmp/pick.png')
         pg.close()
 
         # ── 모두 받아두기 → 오프라인 ──
