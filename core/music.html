@@ -6,7 +6,7 @@
 <title>🎼 음악</title>
 <script src="show.js"></script>
 <script src="config.js"></script>
-<script src="hublib.js?v=1"></script>
+<script src="hublib.js?v=2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <style>
 :root{--ink:#1d1d1f;--sub:#6e6e73;--line:#e5e5ea;--bg:#f5f5f7;--card:#fff;--gold:#b08d3c;--goldbg:#fbf6ea;--violet:#7c3aed;--blue:#1c7ed6}
@@ -259,9 +259,9 @@ async function playFile(n, f, opt = {}) {
 }
 
 // ── 처음부터 끝까지 이어듣기 (MR만 / AR만) ──
-// 넘버 순서대로, 한 넘버에 파일이 여럿이면(1-1, 1-2 / 느린·빠른) 모두 이어서. 1막·2막을 고르면 그 막만.
+// 넘버 순서대로, 한 넘버에 파일이 여럿이면(1-1, 1-2 / 느린·빠른) 모두 이어서 (전체 파일이 있으면 조각은 빼고). 1막·2막을 고르면 그 막만.
 const Q = { on: false, kind: '', act: 0, list: [], i: 0, loop: store.get('mLoop', false) === true, busy: 0 };
-const queueList = (kind, a) => NUMS.filter(x => !a || x.act === a).flatMap(x => files.of(x.n, kind).map(f => ({ n: x.n, f })));
+const queueList = (kind, a) => NUMS.filter(x => !a || x.act === a).flatMap(x => files.flow(x.n, kind).map(f => ({ n: x.n, f })));
 const queueMissing = (kind, a) => NUMS.filter(x => (!a || x.act === a) && !files.of(x.n, kind).length);
 function queueStart(kind) {
   const list = queueList(kind, act);

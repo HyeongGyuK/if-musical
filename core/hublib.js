@@ -55,6 +55,7 @@ const tdel = id => tx('readwrite', s => s.delete(id));
 const unb64 = str => { const bin = atob(str), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
 
 // ── 드라이브 파일 목록 ──
+const BIG = 50 * 1048576;   // Apps Script가 이보다 큰 파일은 내주지 못해요 (구글 제한)
 const files = {
   list: [], by: {}, ok: null, err: '',
   async load(force) {
@@ -70,6 +71,9 @@ const files = {
   cached() { this.list = store.get('mTracks', []) || []; this.index(); return this.list.length > 0; },
   // 넘버 하나의 음원: 기본 음원 먼저, 그다음 추가 음원(1-1, 느린·빠른 …). kind를 주면 그 종류만
   of(n, kind) { const o = this.by[n]; return o ? [o.ar, o.mr, ...o.parts].filter(f => f && f.kind !== 'score' && (!kind || f.kind === kind)) : []; },
+  tooBig: t => +t.size > BIG,
+  // 이어듣기용: 한 곡 전체 파일("8. …")이 있으면 그 곡의 조각 파일("8-1", "8-2" …)은 빼요
+  flow(n, kind) { const L = this.of(n, kind); return L.some(f => !trackPart(f.name)) ? L.filter(f => !trackPart(f.name)) : L; },
   // 이 기기에 제대로 받아둔 음원 id
   async stored() {
     const have = new Map();
@@ -107,6 +111,7 @@ const files = {
       }
     } catch (e) {}
     else tdel(t.id).catch(() => {});
+    if (this.tooBig(t)) throw new Error(`파일이 너무 커요(${Math.round(t.size / 1048576)}MB). 드라이브에 MP3로 바꿔 올려 주세요`);
     const j = await gasJSON(CLOUD + '?action=trackGet&id=' + encodeURIComponent(t.id), async r => {
       if (!(r.body && r.body.getReader)) return r.text();
       let text = ''; const rd = r.body.getReader(), dec = new TextDecoder(); let got = 0;

@@ -43,6 +43,7 @@ h1{font-size:19px;margin:0 0 4px}
     <div id="prog" class="hidden"><div class="bar"><i id="bar"></i></div><div class="stat" id="now"></div></div>
     <button class="btn" id="go" disabled>📥 받기</button>
     <button class="btn l hidden" id="stop">멈추기 (받은 곡은 남아요)</button>
+    <div class="err" id="huge"></div>
     <div class="err" id="err"></div>
     <div class="stat" id="space" style="margin-top:8px"></div>
   </div>
@@ -57,7 +58,7 @@ h1{font-size:19px;margin:0 0 4px}
 <script src="show.js"></script>
 <script src="config.js"></script>
 <script src="scriptlib.js"></script>
-<script src="hublib.js?v=1"></script>
+<script src="hublib.js?v=2"></script>
 <script>
 {
 'use strict';
@@ -74,7 +75,8 @@ let have = new Set(), pages = false, stagingOk = false, busy = false, stopIt = f
 const pick = store.get('pick', { mr: true, ar: false }) || { mr: true, ar: false };
 // BGM·효과음(넘버 없는 음원)은 공연에 꼭 필요하니 MR과 같이 받아요
 const group = k => [...NUMS.flatMap(x => files.of(x.n, k)), ...(k === 'mr' ? files.of(0) : [])];
-const left = k => group(k).filter(f => !have.has(f.id));
+const left = k => group(k).filter(f => !have.has(f.id) && !files.tooBig(f));
+const big = k => group(k).filter(f => !have.has(f.id) && files.tooBig(f));
 const size = L => L.reduce((a, f) => a + (+f.size || 0), 0);
 
 // 허브 화면 파일들: 버전 숫자(?v=)까지 허브가 부르는 주소 그대로 저장해요
@@ -99,15 +101,16 @@ async function check() {
 }
 function draw() {
   const row = (id, on, fixed, title, sub, done, total) => `<div class="item"><input type="checkbox" id="c_${id}" ${on ? 'checked' : ''} ${fixed || busy ? 'disabled' : ''}><label for="c_${id}">${title}<small>${sub}</small></label><b class="r ${done >= total && total ? 'ok' : ''}">${total ? (done >= total ? '✅ ' : '') + `${done} / ${total}` : '없음'}</b></div>`;
-  const g = k => { const L = group(k), x = left(k); return [L.length - x.length, L.length, x.length ? `남은 용량 약 ${mb(size(x))}` : L.length ? '모두 받아뒀어요' : '드라이브에 음원이 없어요']; };
+  const g = k => { const L = group(k), x = left(k); const b = big(k).length; return [L.length - x.length - b, L.length, x.length ? `남은 용량 약 ${mb(size(x))}` : b ? `${b}곡은 파일이 너무 커서 못 받아요` : L.length ? '모두 받아뒀어요' : '드라이브에 음원이 없어요']; };
   const m = g('mr'), a = g('ar');
   el('items').innerHTML =
     row('pg', true, true, '화면 · 큐시트 · 동선·대본 정리본', '허브 화면, 큐시트, 내 등장 큐, 대사 연습, 팀 공유본', (pages ? 1 : 0) + (stagingOk ? 1 : 0), 2) +
     row('mr', pick.mr, false, 'MR 전체 (BGM·효과음 포함)', m[2], m[0], m[1]) + row('ar', pick.ar, false, 'AR 전체', a[2], a[0], a[1]);
   ['mr', 'ar'].forEach(k => el('c_' + k).onchange = e => { pick[k] = e.target.checked; store.set('pick', pick); draw(); });
-  const need = [...(pick.mr ? left('mr') : []), ...(pick.ar ? left('ar') : [])], ready = pages && stagingOk && !need.length && files.list.length > 0, at = store.get('at', 0);
-  el('head').className = 'big' + (ready ? ' ok' : '');
-  el('head').textContent = busy ? '받는 중이에요…' : ready ? '✅ 공연장 준비 끝! 인터넷 없이 열려요' : pages ? `아직 ${need.length}곡이 남았어요` : '아직 받아두지 않았어요';
+  const need = [...(pick.mr ? left('mr') : []), ...(pick.ar ? left('ar') : [])], huge = [...(pick.mr ? big('mr') : []), ...(pick.ar ? big('ar') : [])], ready = pages && stagingOk && !need.length && files.list.length > 0, at = store.get('at', 0);
+  el('head').className = 'big' + (ready && !huge.length ? ' ok' : '');
+  el('head').textContent = busy ? '받는 중이에요…' : ready && huge.length ? `⚠️ ${huge.length}곡을 빼고 받아뒀어요` : ready ? '✅ 공연장 준비 끝! 인터넷 없이 열려요' : pages ? `아직 ${need.length}곡이 남았어요` : '아직 받아두지 않았어요';
+  el('huge').innerHTML = huge.length ? `⚠️ <b>너무 커서 받을 수 없는 음원 ${huge.length}개</b> (50MB까지 돼요)<br>${huge.map(f => `${esc(f.name)} · ${mb(+f.size)}`).join('<br>')}<br>MP3로 바꿔서 드라이브의 같은 폴더에 올리고, 예전 파일은 폴더에서 빼 주세요.` : '';
   el('go').textContent = ready ? '🔄 바뀐 것 다시 확인하고 받기' : `📥 받기${need.length ? ` (${need.length}곡 · 약 ${mb(size(need))})` : ''}`;
   el('go').disabled = busy || !CLOUD || navigator.onLine === false;
   el('go').classList.toggle('hidden', busy); el('stop').classList.toggle('hidden', !busy); el('prog').classList.toggle('hidden', !busy);

@@ -107,7 +107,7 @@ h1{font-size:20px;margin:0}h1 small{display:block;font-size:12.5px;color:var(--s
 <script src="show.js"></script>
 <script src="config.js"></script>
 <script src="scriptlib.js"></script>
-<script src="hublib.js?v=1"></script>
+<script src="hublib.js?v=2"></script>
 <script>
 {
 'use strict';
@@ -230,7 +230,7 @@ const trackName = f => { const n = f.num ?? trackNum(f.name); return `${n ? `${c
 function plTime() {
   const d = A.duration, c = A.currentTime;
   el('plBar').style.width = PL.playing && isFinite(d) && d ? (c / d * 100) + '%' : '0';
-  el('plSt').textContent = PL.msg || (PL.playing ? `${A.paused ? '⏸' : '🔊'} ${trackName(PL.playing)} · ${mmss(c)} / ${mmss(d)} · 남은 시간 ${mmss(Math.max(0, d - c))}` : !PL.sel ? '아래에서 음원을 직접 고를 수도 있어요' : PL.have.has(PL.sel.id) ? '📥 이 기기에 받아둔 곡이에요 (인터넷 없이 재생)' : '☁️ 아직 안 받은 곡이에요. 허브의 "모두 받아두기"로 미리 받아 주세요');
+  el('plSt').textContent = PL.msg || (PL.playing ? `${A.paused ? '⏸' : '🔊'} ${trackName(PL.playing)} · ${mmss(c)} / ${mmss(d)} · 남은 시간 ${mmss(Math.max(0, d - c))}` : !PL.sel ? '아래에서 음원을 직접 고를 수도 있어요' : PL.have.has(PL.sel.id) ? '📥 이 기기에 받아둔 곡이에요 (인터넷 없이 재생)' : files.tooBig(PL.sel) ? '⚠️ 파일이 너무 커서 여기서 틀 수 없어요. 드라이브에 MP3로 바꿔 올려 주세요' : '☁️ 아직 안 받은 곡이에요. 허브의 "모두 받아두기"로 미리 받아 주세요');
 }
 async function plPlay() {
   const f = PL.sel; if (!f) return;
@@ -243,7 +243,7 @@ async function plPlay() {
     if (!u) { PL.loading = true; plUI(); u = await files.url(f, p => { if (my === PL.busy) { PL.msg = `⬇ 받는 중 ${Math.round(p * 100)}%`; plTime(); } }); PL.have.add(f.id); }
     if (my !== PL.busy) return;
     PL.loading = false; PL.msg = ''; A.src = u; PL.playing = f; await A.play();
-  } catch (e) { if (my !== PL.busy) return; PL.loading = false; PL.msg = e && e.name === 'NotAllowedError' ? '준비됐어요. ▶를 한 번 더 눌러 주세요' : '⚠️ 음원을 받지 못했어요. 인터넷을 확인해 주세요'; }
+  } catch (e) { if (my !== PL.busy) return; PL.loading = false; PL.msg = e && e.name === 'NotAllowedError' ? '준비됐어요. ▶를 한 번 더 눌러 주세요' : files.tooBig(f) ? '⚠️ ' + e.message : '⚠️ 음원을 받지 못했어요. 인터넷을 확인해 주세요'; }
   plUI();
 }
 function stopFade() { clearInterval(PL.fade); PL.fade = 0; try { A.volume = 1; } catch (e) {} }

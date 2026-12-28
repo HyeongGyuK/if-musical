@@ -22,11 +22,11 @@ def beep(path, hz):
         w.writeframes(b''.join(struct.pack('<h', int(3000 * math.sin(6.283 * hz * i / 8000))) for i in range(int(8000 * SEC))))
 
 TRACKS = {
-    'kinkyboots': {'MR': ['1-1. a.wav', '1-2. b.wav', '4. Land.wav', '12. Corner.wav'], 'AR': ['1. a.wav', '5. s.wav', '16. r.wav']},
+    'kinkyboots': {'MR': ['1-1. a.wav', '1-2. b.wav', '4. Land.wav', '4-1. piece.wav', '12. Corner.wav'], 'AR': ['1. a.wav', '5. s.wav', '16. r.wav']},
     'someday': {'MR': ['M1.스물이 되면_MR.wav', 'M3.동물처럼_MR.wav', 'M9.보드카 지해연수_MR.wav', 'M9.보드카 지해이암_MR.wav', 'Time BGM(임신).wav', '핸드폰 진동.wav'], 'AR': ['스물이 되면_AR.wav', '커튼콜_AR.wav']},
 }
 WANT = {   # 이어듣기 순서 (넘버)
-    'kinkyboots': {'mr': [1, 1, 4, 12], 'ar': [1, 5, 16], 'mr2': [12], 'song': 'M04', 'offline': 4, 'role': '롤라'},
+    'kinkyboots': {'mr': [1, 1, 4, 12], 'ar': [1, 5, 16], 'mr2': [12], 'song': 'M04', 'offline': 5, 'role': '롤라'},
     'someday': {'mr': [1, 3, 9, 9], 'ar': [1, 16], 'mr2': [9, 9], 'song': 'M3.', 'offline': 6, 'role': '연수'},
 }
 HOOK = """(()=>{window.__log=[];const o=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){window.__a=this;return o.call(this)};})()"""
@@ -63,6 +63,8 @@ def run(pw, show):
         check('다음 곡 버튼', pg.inner_text('#qInfo').startswith('2 /'), pg.inner_text('#qInfo'))
         pg.click('#qLoop'); pg.click('#qNext'); pg.click('#qNext'); pg.wait_for_timeout(200); pg.wait_for_timeout(int(SEC * 1000) + 500)
         check('전체 반복', pg.inner_text('#qInfo').startswith('1 /'), pg.inner_text('#qInfo'))
+        big = pg.evaluate("(async()=>{const t0=Date.now();try{await HubLib.files.blob({id:'zz',name:'z.wav',size:160e6});return 'x'}catch(e){return e.message+(Date.now()-t0<1500?'':' 느림')}})()")
+        check('너무 큰 파일은 바로 안내', '너무 커요' in big and '느림' not in big, big)
         pg.click('#qLoop'); pg.click('#miniX'); check('닫으면 이어듣기 끝', pg.inner_text('#qInfo') == '' and pg.evaluate('__a.paused'))
         pg.close()
 
