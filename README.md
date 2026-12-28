@@ -6,6 +6,8 @@
 - 킹키부츠: https://hyeonggyuk.github.io/if-musical/kinkyboots/
 - 썸데이: https://hyeonggyuk.github.io/if-musical/someday/
 
+작업 내역·설정 값·문제 해결 기록은 [docs/작업 기록.md](docs/작업%20기록.md)에 있어요.
+
 ## 폴더
 
 ```
@@ -18,6 +20,8 @@ shows/<공연>/         그 공연만의 파일
   staging.html        동선·대본 정리본
   manifest.webmanifest, icon-*.png, apple-touch-icon.png, hub-guide.html, practice-guide.html, README.md
 site/index.html       첫 화면 (공연 목록)
+site/new-show.html    새 공연 만들기 도구
+docs/                 작업 기록 (사이트에는 안 올라가요)
 tools/build.js        core + shows → _site (사이트 완성본)
 .github/workflows/pages.yml   올릴 때마다 GitHub가 build.js를 돌려서 사이트에 올려요
 ```
