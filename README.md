@@ -22,6 +22,8 @@ shows/<공연>/         그 공연만의 파일
 site/index.html       첫 화면 (공연 목록)
 site/new-show.html    새 공연 만들기 도구
 docs/                 작업 기록 (사이트에는 안 올라가요)
+tests/                내 컴퓨터에서 확인하기 — 가짜 Apps Script 서버·가짜 데이터·자동 점검 (tests/README.md)
+CLAUDE.md             새 Claude 세션이 이어서 작업할 때 읽는 안내
 tools/build.js        core + shows → _site (사이트 완성본)
 .github/workflows/pages.yml   올릴 때마다 GitHub가 build.js를 돌려서 사이트에 올려요
 ```
