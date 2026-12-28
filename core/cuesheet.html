@@ -47,7 +47,25 @@ h1{font-size:20px;margin:0}h1 small{display:block;font-size:12.5px;color:var(--s
 .run .ctl{display:grid;grid-template-columns:1fr 2fr;gap:10px;padding:12px 14px calc(14px + env(safe-area-inset-bottom))}
 .run .ctl button{border:0;border-radius:16px;padding:18px;font-size:18px;font-weight:800}
 .run .ctl .p{background:#333;color:#eee}.run .ctl .n{background:#ffd43b;color:#111}
+/* MR 재생 */
+.pl{border:1px solid #333;background:#1b1b1b;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:9px}
+.pl .chips{display:flex;gap:6px;flex-wrap:wrap}
+.pl .chips button{border:1px solid #444;background:#222;color:#ddd;border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
+.pl .chips button[aria-pressed="true"]{background:#eee;color:#111;border-color:#eee;font-weight:700}
+.pl .line{display:flex;gap:8px;align-items:center}
+.pl .go{flex:1;border:0;border-radius:14px;padding:15px;font-size:17px;font-weight:800;background:#2f9e44;color:#fff;cursor:pointer}
+.pl .go.on{background:#e8590c}.pl .go:disabled{opacity:.5}
+.pl .sm{border:0;border-radius:14px;padding:15px 13px;font-size:14px;font-weight:700;background:#333;color:#eee;cursor:pointer;white-space:nowrap}
+.pl select{width:100%;background:#222;color:#ddd;border:1px solid #444;border-radius:10px;padding:8px;font-size:13px}
+.pl .st{font-size:12.5px;color:#aaa;font-variant-numeric:tabular-nums}
+.pl .pbar{height:5px;border-radius:9px;background:#333;overflow:hidden}.pl .pbar i{display:block;height:100%;width:0;background:#69db7c}
+.dock{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:5;background:#111;color:#fff;border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;font-size:14px}
+.dock span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dock button{border:0;border-radius:10px;background:#e8590c;color:#fff;padding:8px 14px;font-weight:700}
+.hidden{display:none!important}
+.run .now{overflow-y:auto;justify-content:flex-start;padding-top:8px;padding-bottom:8px}.run .now>:first-child{margin-top:auto}.run .now>:last-child{margin-bottom:auto}
+@media (max-height:640px){.run .big{font-size:21px}.run .q{font-size:16px}.run .ctl button{padding:13px}.pl .go,.pl .sm{padding:11px}}
 @media print{
+  .dock{display:none!important}
   body{background:#fff;padding:0;font-size:11pt}.bar,.noprint,.run{display:none!important}
   .row{break-inside:avoid;border-radius:0;border:0;border-bottom:1px solid #ccc;border-left:4px solid #999;margin:0;padding:4px 8px}
   .row.cur{outline:0}.row.done{opacity:1}
@@ -64,16 +82,24 @@ h1{font-size:20px;margin:0}h1 small{display:block;font-size:12.5px;color:var(--s
     <button class="btn dark" id="runBtn">▶ 진행 모드</button>
     <button class="btn" id="printBtn">🖨 인쇄</button>
   </div>
-  <p class="stat noprint">동선·대본 정리본에서 자동으로 만든 목록이에요. <b>🎯 표시</b>는 정해진 큐대사, 나머지 큐는 바로 앞 대사를 보여줘요. 정리본이 바뀌면 이 목록도 같이 바뀌어요.</p>
+  <p class="stat noprint">동선·대본 정리본에서 자동으로 만든 목록이에요. <b>🎯 표시</b>는 정해진 큐대사, 나머지 큐는 바로 앞 대사를 보여줘요. <b>▶ 진행 모드</b>에서는 그 큐의 MR을 바로 틀 수 있어요 (PC: 스페이스 = 다음 큐, P = 재생·일시정지). 정리본이 바뀌면 이 목록도 같이 바뀌어요.</p>
   <div id="etc"></div>
   <div id="list"><div class="empty">불러오는 중…</div></div>
 </div>
+<div class="dock hidden" id="dock"><span id="dockT"></span><button id="dockStop">⏹ 정지</button></div>
 <div class="run" id="run">
   <div class="top"><span id="rPos"></span><button id="rClose">닫기 ✕</button></div>
   <div class="now">
     <div class="lbl" id="rScene"></div>
     <div><div class="lbl">큐</div><div class="q" id="rCue"></div></div>
     <div><div class="lbl">할 일</div><div class="big" id="rAct"></div></div>
+    <div class="pl" id="pl">
+      <div class="chips" id="plChips"></div>
+      <div class="line"><button class="go" id="plGo">▶ 재생</button><button class="sm" id="plFade">🔉 서서히 끄기</button><button class="sm" id="plStop">⏹ 정지</button></div>
+      <div class="pbar"><i id="plBar"></i></div>
+      <div class="st" id="plSt"></div>
+      <select id="plAll" aria-label="다른 음원 고르기"></select>
+    </div>
     <div class="nx" id="rNext"></div>
   </div>
   <div class="ctl"><button class="p" id="rPrev">◀ 이전</button><button class="n" id="rNextBtn">다음 ▶</button></div>
@@ -81,11 +107,11 @@ h1{font-size:20px;margin:0}h1 small{display:block;font-size:12.5px;color:var(--s
 <script src="show.js"></script>
 <script src="config.js"></script>
 <script src="scriptlib.js"></script>
+<script src="hublib.js?v=1"></script>
 <script>
 {
 'use strict';
 const SHOW = window.SHOW || {}, SP = SHOW.store || '', C = window.HUB_CONFIG || {};
-const CLOUD = C.scriptUrl || '';
 const el = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store = {
@@ -98,23 +124,10 @@ el('ttl').firstChild.textContent = `${SHOW.en || SHOW.name || ''} 음향·조명
 const CUES = (SHOW.music && SHOW.music.cues) || {}, ETC = (SHOW.music && SHOW.music.etcCues) || [];
 const LIGHT = /조명|암전|블랙\s*아웃|핀\s*(?:조명|라이트)?|스포트|라이트|전환/;
 const SOUND = /음악|BGM|효과음|(?:음악|파도|갈매기|알람|효과|띵|벨|빗|천둥|박수|총)\s*소리|반주|알람|진동|벨소리|띵|전화(?:가)?\s*(?:울|온|와|걸려)|파도|갈매기|천둥/i;
-const code = n => 'M' + ((SHOW.music || {}).pad ? String(n).padStart(2, '0') : n);
+const code = HubLib.code;
 const norm = s => String(s || '').replace(/[^0-9a-zA-Z가-힣]/g, '');
 
-// 정리본: 팀 공유본(☁️)이 더 최신이면 그걸로
-async function loadState() {
-  let file = null, shared = null;
-  try { file = stagingState(await (await fetch('staging.html', { cache: 'no-cache' })).text()); } catch (e) {}
-  try {
-    const host = parent !== window ? parent : opener;
-    if (host && host.hubStagingShared) { const t = await host.hubStagingShared(); if (t) shared = JSON.parse(t); }
-  } catch (e) {}
-  if (!shared && CLOUD) {
-    try { const j = await (await fetch(CLOUD + '?action=stagingGet')).json(); if (j.state) shared = JSON.parse(j.state); } catch (e) {}
-  }
-  if (shared && (!file || (+shared.lastSavedAt || 0) > (+file.lastSavedAt || 0))) return [shared, '☁️ 팀 공유본'];
-  return [file, '정리본 파일'];
-}
+const { files, loadState } = HubLib;   // 정리본·음원 읽기는 hublib.js
 
 function build(lines) {
   const segs = songSegments(lines), segAt = new Map(segs.map(s => [s.start, s]));
@@ -125,7 +138,7 @@ function build(lines) {
     const seg = segAt.get(i);
     if (seg) {
       const set = CUES[seg.num];
-      rows.push({ scene: L.scene, kind: 'song', act: `${code(seg.num)}. ${songTitle(seg.num)}`, sub: seg.title.replace(/^SONG\s*\d+\.\s*/i, '').split(' · ').slice(1).join(' · '), set: set ? set.map(([by, text]) => ({ by, text })) : null, prev: talk(lastTalk), at: i });
+      rows.push({ scene: L.scene, kind: 'song', act: `${code(seg.num)}. ${songTitle(seg.num)}`, sub: seg.title.replace(/^SONG\s*\d+\.\s*/i, '').split(' · ').slice(1).join(' · '), set: set ? set.map(([by, text]) => ({ by, text })) : null, prev: talk(lastTalk), at: i, num: seg.num });
       return;
     }
     if (L.type === 'action') {
@@ -139,7 +152,7 @@ function build(lines) {
         if (e[1] !== '큐대사' || etcFound.has(k)) return;
         if (norm(e[2]).length >= 3 && norm(L.text).includes(norm(e[2]))) {
           etcFound.add(k);
-          rows.push({ scene: L.scene, kind: 'sound', act: `${e[3] || '음원'} 재생`, set: [{ by: L.role, text: e[2] }], at: i + 0.5 });
+          rows.push({ scene: L.scene, kind: 'sound', act: `${e[3] || '음원'} 재생`, etc: k, set: [{ by: L.role, text: e[2] }], at: i + 0.5 });
         }
       });
     }
@@ -176,18 +189,101 @@ function runRender() {
   el('rScene').textContent = r.scene;
   el('rCue').textContent = cueText(r);
   el('rAct').textContent = `${kindLabel(r.kind)} · ${r.act}`;
+  plCue(r, n);
   el('rNext').textContent = n ? `다음 → ${kindLabel(n.kind)} · ${n.act}` : '마지막 큐예요';
 }
-el('runBtn').onclick = async () => { if (!cur) cur = 1; el('run').classList.add('on'); runRender(); try { wake = await navigator.wakeLock.request('screen'); } catch (e) {} };
-el('rClose').onclick = () => { el('run').classList.remove('on'); try { wake && wake.release(); } catch (e) {} setCur(cur, true); };
+// ── 진행 모드에서 MR 바로 재생 ──
+// 저절로 나오지 않아요. ▶를 눌러야 나오고, "다음 ▶"으로 큐를 넘겨도 음악은 계속 나와요 (노래 중에 조명 큐가 있으니까)
+const A = new Audio(); A.preload = 'auto'; A.setAttribute('playsinline', '');
+const PL = { row: null, list: [], sel: null, playing: null, busy: 0, have: new Set(), fade: 0 };
+const VOL = (() => { try { A.volume = 0.5; const ok = A.volume === 0.5; A.volume = 1; return ok; } catch (e) { return false; } })();   // 아이폰은 소리 크기를 못 바꿔서 서서히 끄기를 숨겨요
+const mmss = s => isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00';
+const etcIdx = f => ETC.findIndex(e => e[0].test(String(f.name).normalize('NFC')));
+const fname = f => `${f.kind === 'ar' ? 'AR' : 'MR'}${f.label ? ' · ' + f.label : ''}`;
+function filesFor(r) {   // 이 큐에서 쓸 음원: MR 먼저, AR은 뒤에
+  if (!r) return [];
+  if (r.num) return [...files.of(r.num, 'mr'), ...files.of(r.num, 'ar')];
+  if (r.etc != null) return files.of(0).filter(f => etcIdx(f) === r.etc);
+  return [];
+}
+const rowKey = r => `${r.scene}|${r.act}`;
+function pickFor(r) { const L = filesFor(r), id = (store.get('pick', {}) || {})[rowKey(r)]; return (id && files.list.find(f => f.id === id) && allFiles().find(f => f.id === id)) || L[0] || null; }
+const allFiles = () => [...HubLib.NUMS.flatMap(x => files.of(x.n).map(f => ({ ...f, num: x.n }))), ...files.of(0).map(f => ({ ...f, num: 0 }))];
+function plCue(r, n) {
+  if (PL.row !== r) { PL.row = r; PL.sel = pickFor(r); PL.msg = ''; warm(PL.sel); if (n) warm(pickFor(n)); }
+  PL.list = filesFor(r); plUI();
+}
+// 받아둔 곡은 미리 꺼내 둬요 → ▶를 누르는 순간 바로 나와요. 안 받아둔 곡은 데이터를 쓰니 누를 때만 받아요
+const warm = f => { if (f && PL.have.has(f.id)) files.url(f).then(() => plUI()).catch(() => {}); };
+function plUI() {
+  const on = !!PL.playing && !A.paused, same = PL.playing && PL.sel && PL.playing.id === PL.sel.id;
+  const chips = [...PL.list]; if (PL.sel && !chips.some(f => f.id === PL.sel.id)) chips.push(PL.sel);
+  el('plChips').innerHTML = chips.map(f => `<button data-f="${esc(f.id)}" aria-pressed="${!!PL.sel && PL.sel.id === f.id}">${esc(fname(f))}${PL.have.has(f.id) ? '' : ' ☁️'}</button>`).join('');
+  el('plGo').disabled = !PL.sel || PL.loading;
+  el('plGo').textContent = !PL.sel ? '이 큐에 연결된 음원이 없어요' : PL.loading ? '받는 중…' : same && on ? '⏸ 일시정지' : same && A.currentTime > 0 && !A.ended ? '▶ 이어서 재생' : on ? '▶ 이 곡으로 바꾸기' : '▶ 재생';
+  el('plGo').classList.toggle('on', !!(same && on));
+  el('plFade').classList.toggle('hidden', !VOL || !on); el('plStop').classList.toggle('hidden', !PL.playing);
+  plTime();
+  const d = el('dock'); d.classList.toggle('hidden', !on || el('run').classList.contains('on')); if (PL.playing) el('dockT').textContent = `🎵 ${trackName(PL.playing)}`;
+}
+const trackName = f => { const n = f.num ?? trackNum(f.name); return `${n ? `${code(n)} ${songTitle(n)} · ` : ''}${fname(f)}`; };
+function plTime() {
+  const d = A.duration, c = A.currentTime;
+  el('plBar').style.width = PL.playing && isFinite(d) && d ? (c / d * 100) + '%' : '0';
+  el('plSt').textContent = PL.msg || (PL.playing ? `${A.paused ? '⏸' : '🔊'} ${trackName(PL.playing)} · ${mmss(c)} / ${mmss(d)} · 남은 시간 ${mmss(Math.max(0, d - c))}` : !PL.sel ? '아래에서 음원을 직접 고를 수도 있어요' : PL.have.has(PL.sel.id) ? '📥 이 기기에 받아둔 곡이에요 (인터넷 없이 재생)' : '☁️ 아직 안 받은 곡이에요. 허브의 "모두 받아두기"로 미리 받아 주세요');
+}
+async function plPlay() {
+  const f = PL.sel; if (!f) return;
+  PL.msg = '';
+  if (PL.playing && PL.playing.id === f.id && !A.ended && !PL.fade) { if (A.paused) A.play().catch(() => {}); else A.pause(); return; }
+  stopFade();
+  const my = ++PL.busy;
+  try {
+    let u = files.urls.get(f.id);   // 미리 꺼내 둔 곡은 기다림 없이
+    if (!u) { PL.loading = true; plUI(); u = await files.url(f, p => { if (my === PL.busy) { PL.msg = `⬇ 받는 중 ${Math.round(p * 100)}%`; plTime(); } }); PL.have.add(f.id); }
+    if (my !== PL.busy) return;
+    PL.loading = false; PL.msg = ''; A.src = u; PL.playing = f; await A.play();
+  } catch (e) { if (my !== PL.busy) return; PL.loading = false; PL.msg = e && e.name === 'NotAllowedError' ? '준비됐어요. ▶를 한 번 더 눌러 주세요' : '⚠️ 음원을 받지 못했어요. 인터넷을 확인해 주세요'; }
+  plUI();
+}
+function stopFade() { clearInterval(PL.fade); PL.fade = 0; try { A.volume = 1; } catch (e) {} }
+function plStop() { PL.busy++; PL.loading = false; PL.msg = ''; A.pause(); stopFade(); PL.playing = null; plUI(); }
+function plFade() {   // 3초 동안 서서히
+  if (PL.fade || A.paused) return; const t0 = performance.now();
+  PL.fade = setInterval(() => { const k = 1 - (performance.now() - t0) / 3000; if (k <= 0) plStop(); else A.volume = Math.max(0, k * k); }, 40);
+}
+['play', 'pause', 'ended'].forEach(e => A.addEventListener(e, () => plUI())); A.addEventListener('timeupdate', plTime); A.addEventListener('loadedmetadata', plTime);
+el('plGo').onclick = plPlay; el('plStop').onclick = plStop; el('dockStop').onclick = plStop; el('plFade').onclick = plFade;
+function choose(id) {   // 고른 음원은 이 큐에 기억해 둬요 (이 기기)
+  const f = allFiles().find(x => x.id === id); if (!f || !PL.row) return;
+  PL.sel = f; PL.msg = ''; const m = store.get('pick', {}) || {}; m[rowKey(PL.row)] = id; store.set('pick', m); warm(f); plUI();
+}
+el('plChips').onclick = e => { const b = e.target.closest('[data-f]'); if (b) choose(b.dataset.f); };
+el('plAll').onchange = () => { if (el('plAll').value) choose(el('plAll').value); el('plAll').value = ''; };
+function plList() {
+  el('plAll').innerHTML = '<option value="">🎵 다른 음원 고르기…</option>' + allFiles().map(f => `<option value="${esc(f.id)}">${esc(trackName(f))}</option>`).join('');
+  if (PL.row) { const keep = PL.playing || (PL.sel && PL.sel.id); if (!keep) PL.sel = pickFor(PL.row); plCue(PL.row, ALL[cur]); }
+}
+async function plLoad() {   // 저장해 둔 목록으로 바로, 새 목록은 뒤에서
+  if (files.cached()) { PL.have = await files.stored(); plList(); }
+  await files.load(); PL.have = await files.stored(); plList(); warm(PL.sel);
+}
+
+// 허브 안(iframe)에서 열었으면 진행 모드 동안 휴대폰 화면 전체를 써요 → "다음 ▶"이 화면 밖으로 밀리지 않게
+function fullFrame(on) {
+  try { const f = window.frameElement; if (f) f.style.cssText = on ? 'position:fixed;inset:0;width:100%;height:100%;min-height:0;margin:0;border:0;border-radius:0;z-index:9999' : ''; } catch (e) {}
+}
+el('runBtn').onclick = async () => { if (!cur) cur = 1; fullFrame(true); el('run').classList.add('on'); files.stored().then(s => { PL.have = s; warm(PL.sel); plUI(); }); runRender(); plUI(); try { wake = await navigator.wakeLock.request('screen'); } catch (e) {} };
+el('rClose').onclick = () => { fullFrame(false); el('run').classList.remove('on'); try { wake && wake.release(); } catch (e) {} setCur(cur, true); plUI(); };
 el('rNextBtn').onclick = () => setCur(cur + 1);
 el('rPrev').onclick = () => setCur(cur - 1);
-document.addEventListener('keydown', e => { if (!el('run').classList.contains('on')) return; if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); setCur(cur + 1); } if (e.key === 'ArrowLeft') setCur(cur - 1); if (e.key === 'Escape') el('rClose').click(); });
+document.addEventListener('keydown', e => { if (!el('run').classList.contains('on') || e.target.tagName === 'SELECT') return; if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); setCur(cur + 1); } if (e.code === 'KeyP') { e.preventDefault(); if (!el('plGo').disabled) plPlay(); } if (e.key === 'ArrowLeft') setCur(cur - 1); if (e.key === 'Escape') el('rClose').click(); });
 el('list').onclick = e => { const r = e.target.closest('.row'); if (r) setCur(+r.dataset.no); };
 el('kinds').onclick = e => { const b = e.target.closest('button'); if (!b) return; kind = b.dataset.k; el('kinds').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); render(); };
 el('q').oninput = () => { q = el('q').value.trim(); render(); };
 el('printBtn').onclick = () => window.print();
 
+plLoad();
 (async () => {
   const [st, from] = await loadState();
   if (!st) { el('src').textContent = '정리본을 찾지 못했어요.'; el('list').innerHTML = '<div class="empty">동선·대본 정리본을 불러오지 못했어요.</div>'; return; }

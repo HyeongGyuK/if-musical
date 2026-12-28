@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>모두 받아두기</title>
+<style>
+:root{--ink:#1d1d1f;--sub:#6e6e73;--line:#e5e5ea;--bg:#f5f5f7;--card:#fff;--ok:#2b8a3e}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.55;word-break:keep-all;padding-bottom:40px}
+button,input{font:inherit;color:inherit}
+.wrap{max-width:720px;margin:0 auto;padding:14px 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 10px}
+h1{font-size:19px;margin:0 0 4px}
+.stat{font-size:13px;color:var(--sub)}
+.big{font-size:17px;font-weight:800;margin:0}
+.big.ok{color:var(--ok)}
+.item{display:flex;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.item input{width:20px;height:20px;flex:none;accent-color:#1d1d1f}
+.item label{flex:1;min-width:0;cursor:pointer}.item small{display:block;color:var(--sub);font-size:12.5px}
+.item b.r{font-size:13.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.item b.r.ok{color:var(--ok)}
+.btn{border:0;border-radius:14px;padding:15px;font-size:16px;font-weight:800;background:#1d1d1f;color:#fff;cursor:pointer;width:100%;margin-top:12px}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.l{background:#fff;color:var(--ink);border:1px solid var(--line);font-size:14px;padding:10px;font-weight:600}
+.bar{height:8px;background:#e9e9ee;border-radius:9px;overflow:hidden;margin:12px 0 6px}.bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .2s}
+.hidden{display:none!important}
+.tip{background:#fff6ea;border:1px solid #f3dcc0;color:#7a3b10;border-radius:14px;padding:12px 14px;font-size:13.5px;margin:0 0 10px}
+.tip b{font-weight:700}ul{margin:6px 0 0;padding-left:18px}
+.err{color:#c92a2a;font-size:13px;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>📥 공연장용 모두 받아두기</h1>
+    <p class="stat" style="margin:0">와이파이가 있는 곳에서 미리 받아두면, 공연장에서 인터넷이 안 돼도 큐시트·MR·정리본이 열려요.</p>
+  </div>
+  <div class="card">
+    <p class="big" id="head">확인하는 중…</p>
+    <div id="items"></div>
+    <div id="prog" class="hidden"><div class="bar"><i id="bar"></i></div><div class="stat" id="now"></div></div>
+    <button class="btn" id="go" disabled>📥 받기</button>
+    <button class="btn l hidden" id="stop">멈추기 (받은 곡은 남아요)</button>
+    <div class="err" id="err"></div>
+    <div class="stat" id="space" style="margin-top:8px"></div>
+  </div>
+  <div class="tip"><b>꼭 확인하세요</b><ul>
+    <li>공연장에서 <b>실제로 쓸 기기, 쓸 앱</b>에서 받아 주세요. 아이폰은 사파리와 홈 화면 앱의 저장 공간이 따로예요.</li>
+    <li>받는 동안 이 화면을 켜 두세요. 끊겨도 다시 누르면 남은 것만 받아요.</li>
+    <li>받은 뒤 <b>비행기 모드</b>로 바꾸고 허브 → 큐시트 → 진행 모드에서 MR이 나오는지 한 번 확인하세요.</li>
+    <li>음원이나 정리본이 바뀌면 공연 전날 다시 눌러 주세요. 바뀐 것만 새로 받아요.</li>
+    <li>악보 PDF는 받지 않아요. 악보 화면은 인터넷이 있어야 열려요.</li>
+  </ul></div>
+</div>
+<script src="show.js"></script>
+<script src="config.js"></script>
+<script src="scriptlib.js"></script>
+<script src="hublib.js?v=1"></script>
+<script>
+{
+'use strict';
+const SHOW = window.SHOW || {}, SP = SHOW.store || '';
+const { files, gasJSON, sharedGet, sharedPut, CLOUD, NUMS } = HubLib;
+const el = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mb = n => n >= 1048576 ? (n / 1048576).toFixed(n > 104857600 ? 0 : 1) + 'MB' : Math.ceil(n / 1024) + 'KB';
+const store = { get(k, d) { try { const v = localStorage.getItem(SP + 'off-' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(SP + 'off-' + k, JSON.stringify(v)); } catch (e) {} } };
+document.title = `모두 받아두기 · ${SHOW.name || ''}`;
+const CACHE = SP + 'kb-hub-v1';   // sw.js의 저장소 이름과 같아야 해요
+
+let have = new Set(), pages = false, stagingOk = false, busy = false, stopIt = false;
+const pick = store.get('pick', { mr: true, ar: false }) || { mr: true, ar: false };
+// BGM·효과음(넘버 없는 음원)은 공연에 꼭 필요하니 MR과 같이 받아요
+const group = k => [...NUMS.flatMap(x => files.of(x.n, k)), ...(k === 'mr' ? files.of(0) : [])];
+const left = k => group(k).filter(f => !have.has(f.id));
+const size = L => L.reduce((a, f) => a + (+f.size || 0), 0);
+
+// 허브 화면 파일들: 버전 숫자(?v=)까지 허브가 부르는 주소 그대로 저장해요
+async function pageList() {
+  const html = await (await fetch('index.html', { cache: 'no-cache' })).text();
+  const src = [...html.matchAll(/<script src="([\w.-]+\.js\?v=\d+)"/g)].map(m => m[1]);
+  const app = await (await fetch(src.find(x => x.startsWith('app.js')) || 'app.js', { cache: 'no-cache' })).text();
+  const v = n => (app.match(new RegExp(`const ${n}_V = (\\d+)`)) || [])[1] || '';
+  return ['./', 'index.html', ...src, 'show.js', 'config.js', 'scriptlib.js', [...document.scripts].map(x => x.getAttribute('src') || '').find(x => x.startsWith('hublib.js')), 'manifest.webmanifest', 'icon-192.png',
+    `cuesheet.html?v=${v('CUES')}`, `music.html?v=${v('MUSIC')}`, `mycue.html?v=${v('MYCUE')}`, `offline.html?v=${v('OFFLINE')}`, `practice.html?v=${v('PRACTICE')}`, `staging.html?v=${v('STAGING')}`];
+}
+async function check() {
+  have = await files.stored();
+  pages = false; stagingOk = false;
+  try {
+    const want = store.get('pages', []) || [], c = await caches.open(CACHE);
+    const hit = await Promise.all(want.map(u => c.match(new URL(u, location.href).href)));
+    stagingOk = want.length > 0 && !!hit[want.findIndex(u => u.startsWith('staging.html'))];
+    pages = want.length > 0 && hit.every(Boolean);
+  } catch (e) {}
+  draw();
+}
+function draw() {
+  const row = (id, on, fixed, title, sub, done, total) => `<div class="item"><input type="checkbox" id="c_${id}" ${on ? 'checked' : ''} ${fixed || busy ? 'disabled' : ''}><label for="c_${id}">${title}<small>${sub}</small></label><b class="r ${done >= total && total ? 'ok' : ''}">${total ? (done >= total ? '✅ ' : '') + `${done} / ${total}` : '없음'}</b></div>`;
+  const g = k => { const L = group(k), x = left(k); return [L.length - x.length, L.length, x.length ? `남은 용량 약 ${mb(size(x))}` : L.length ? '모두 받아뒀어요' : '드라이브에 음원이 없어요']; };
+  const m = g('mr'), a = g('ar');
+  el('items').innerHTML =
+    row('pg', true, true, '화면 · 큐시트 · 동선·대본 정리본', '허브 화면, 큐시트, 내 등장 큐, 대사 연습, 팀 공유본', (pages ? 1 : 0) + (stagingOk ? 1 : 0), 2) +
+    row('mr', pick.mr, false, 'MR 전체 (BGM·효과음 포함)', m[2], m[0], m[1]) + row('ar', pick.ar, false, 'AR 전체', a[2], a[0], a[1]);
+  ['mr', 'ar'].forEach(k => el('c_' + k).onchange = e => { pick[k] = e.target.checked; store.set('pick', pick); draw(); });
+  const need = [...(pick.mr ? left('mr') : []), ...(pick.ar ? left('ar') : [])], ready = pages && stagingOk && !need.length && files.list.length > 0, at = store.get('at', 0);
+  el('head').className = 'big' + (ready ? ' ok' : '');
+  el('head').textContent = busy ? '받는 중이에요…' : ready ? '✅ 공연장 준비 끝! 인터넷 없이 열려요' : pages ? `아직 ${need.length}곡이 남았어요` : '아직 받아두지 않았어요';
+  el('go').textContent = ready ? '🔄 바뀐 것 다시 확인하고 받기' : `📥 받기${need.length ? ` (${need.length}곡 · 약 ${mb(size(need))})` : ''}`;
+  el('go').disabled = busy || !CLOUD || navigator.onLine === false;
+  el('go').classList.toggle('hidden', busy); el('stop').classList.toggle('hidden', !busy); el('prog').classList.toggle('hidden', !busy);
+  el('space').textContent = [at ? `마지막으로 받은 때: ${new Date(at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : '', navigator.onLine === false ? '지금은 인터넷이 없어요' : ''].filter(Boolean).join(' · ');
+}
+const say = (p, t) => { el('bar').style.width = Math.round(p * 100) + '%'; el('now').textContent = t; };
+
+el('stop').onclick = () => { stopIt = true; el('stop').textContent = '이 곡까지만 받고 멈춰요…'; };
+el('go').onclick = async () => {
+  busy = true; stopIt = false; el('err').textContent = ''; el('stop').textContent = '멈추기 (받은 곡은 남아요)'; draw(); say(0, '준비하는 중…');
+  let wake = null; try { wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+  try { await navigator.storage.persist(); } catch (e) {}   // 휴대폰이 저장 공간을 비울 때 지워지지 않게 부탁해요
+  const bad = [];
+  // 1) 화면 파일
+  try {
+    const list = await pageList(), c = await caches.open(CACHE);
+    for (let i = 0; i < list.length; i++) {
+      say(i / list.length * 0.1, `화면 받는 중… ${list[i].split('?')[0]}`);
+      const u = new URL(list[i], location.href).href, r = await fetch(u, { cache: 'no-cache' });
+      if (!r.ok) throw new Error(list[i]);
+      await c.put(u, r);
+    }
+    store.set('pages', list);
+  } catch (e) { bad.push('화면 파일'); }
+  // 2) 팀 공유본 (허브 동선·대본에서 "모두에게 저장"한 것)
+  try {
+    const m = (await gasJSON(CLOUD + '?action=stagingMeta')).meta, old = await sharedGet();
+    if (m && !(old && old.savedAt === m.savedAt && old.text)) { const j = await gasJSON(CLOUD + '?action=stagingGet'); if (!j.state) throw new Error('state'); await sharedPut({ savedAt: m.savedAt, text: j.state }); }
+  } catch (e) { bad.push('정리본 팀 공유본'); }
+  // 3) 음원 (한 곡씩. 구글이 한꺼번에 여러 개를 싫어해요)
+  await files.load(true);
+  if (files.ok === false) bad.push('음원 목록');
+  have = await files.stored();
+  const need = [...(pick.mr ? left('mr') : []), ...(pick.ar ? left('ar') : [])], total = size(need) || 1; let got = 0, full = false;
+  for (let i = 0; i < need.length && !stopIt && !full; i++) {
+    const f = need[i], label = p => say(0.1 + 0.9 * (got + (+f.size || 0) * p) / total, `${i + 1} / ${need.length} · ${f.name} ${Math.round(p * 100)}%`);
+    label(0);
+    try { await files.blob(f, label, true, true); } catch (e) { if (e && e.name === 'QuotaExceededError') { full = true; bad.push('저장 공간이 부족해요'); } else bad.push(f.name); }
+    got += +f.size || 0;
+  }
+  try { wake && wake.release(); } catch (e) {}
+  busy = false; if (!stopIt && !bad.length) store.set('at', Date.now());
+  await check();
+  if (bad.length) el('err').innerHTML = `⚠️ 못 받은 것: ${bad.map(esc).join(', ')}<br>다시 누르면 남은 것만 받아요.`;
+};
+window.addEventListener('beforeunload', e => { if (busy) e.preventDefault(); });
+['online', 'offline'].forEach(n => window.addEventListener(n, () => { if (!busy) draw(); }));
+(async () => { files.cached(); await check(); await files.load(); if (!busy) await check(); if (files.ok === false && navigator.onLine !== false) el('err').textContent = '⚠️ ' + (files.err || '음원 목록을 불러오지 못했어요'); })();
+}
+</script>
+<script>if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>

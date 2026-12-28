@@ -11,6 +11,8 @@ python3 tests/smoke.py                                           # 다른 창에
 썸데이: `SEED=someday node tests/gas-server.js _site/someday tests/sample-data.json`
 (SEED=someday → 노션 일정표 '장소'가 rich_text인 썸데이식 가짜 노션)
 
+새 기능(이어듣기·모두 받아두기·큐시트 MR·내 등장 큐)과 오프라인 확인: `python3 tests/features.py` — 서버를 스스로 켜고 꺼요 (위의 서버는 먼저 끄기).
+
 ## gas-server.js
 
 - `_site/<공연>/apps-script/Code.gs`(진짜 코드)를 가짜 SpreadsheetApp · DriveApp · PropertiesService · LockService · UrlFetchApp(노션) 위에서 돌려요.

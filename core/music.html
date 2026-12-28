@@ -6,6 +6,7 @@
 <title>🎼 음악</title>
 <script src="show.js"></script>
 <script src="config.js"></script>
+<script src="hublib.js?v=1"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <style>
 :root{--ink:#1d1d1f;--sub:#6e6e73;--line:#e5e5ea;--bg:#f5f5f7;--card:#fff;--gold:#b08d3c;--goldbg:#fbf6ea;--violet:#7c3aed;--blue:#1c7ed6}
@@ -40,6 +41,12 @@ button,select,input{font:inherit;color:inherit}
 .btn{border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 14px;cursor:pointer;font-size:14px;white-space:nowrap}
 .btn.dark{background:#111;color:#fff;border-color:#111}
 .btn.vio{background:var(--violet);color:#fff;border-color:var(--violet)}
+/* 이어듣기 */
+.qrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.qrow .btn{font-weight:700}.qrow .btn.mr{background:var(--goldbg);border-color:#ead9a8}.qrow .btn.on{background:#111;color:#fff;border-color:#111}
+.mini .q{border:0;background:#333;color:#fff;border-radius:10px;min-width:38px;height:38px;font-size:14px;cursor:pointer;flex:none}
+.mini .q[aria-pressed="true"]{background:var(--gold);color:#111}
+.card.now{outline:2px solid var(--gold)}
 /* 상세 */
 .dhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .dhead select{flex:1;min-width:180px;border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:#fff;font-weight:700}
@@ -83,6 +90,10 @@ button,select,input{font:inherit;color:inherit}
         <input class="search" id="q" placeholder="🔍 넘버 · 제목 검색" type="search">
       </div>
       <div class="stat" id="stat" style="margin-top:8px">구글 드라이브에서 불러오는 중…</div>
+      <div class="qrow">
+        <button class="btn mr" id="qMr">▶ MR 전체 이어듣기</button><button class="btn" id="qAr">▶ AR 전체 이어듣기</button>
+        <span class="stat" id="qInfo"></span>
+      </div>
     </div>
     <div id="list"></div>
   </section>
@@ -136,6 +147,7 @@ button,select,input{font:inherit;color:inherit}
   <div class="bar" id="miniBar"></div>
   <button class="pp" id="miniPP" aria-label="재생/일시정지">⏸</button>
   <div style="flex:1;min-width:0;cursor:pointer" id="miniOpen"><b id="miniT"></b><small id="miniS"></small></div>
+  <button class="q hidden" id="qPrev" aria-label="이전 곡">⏮</button><button class="q hidden" id="qNext" aria-label="다음 곡">⏭</button><button class="q hidden" id="qLoop" aria-label="전체 반복" aria-pressed="false">🔁</button>
   <button class="x" id="miniX" aria-label="닫기">✕</button>
 </div>
 <div class="toast" id="toast"></div>
@@ -153,25 +165,17 @@ document.title = `🎼 ${SHOW.musicLabel || '음악'} · ${SHOW.name || ''}`;
 const store = { get(k, d) { try { const v = localStorage.getItem(SP + 'lp-' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(SP + 'lp-' + k, JSON.stringify(v)); } catch (e) {} } };
 const myName = () => store.get('myName', '') || '';
 
+const { gasJSON, files, trackNum, shortName } = HubLib;   // 음원 목록·받기는 hublib.js (큐시트와 같이 써요)
+
 // ── 넘버 목록 · 검색어 · 음원 찾는 규칙 (show.js) ──
 const NUMS = SM.nums || [];
 const numOf = n => NUMS.find(x => x.n === n);
 const FIND = SM.find || {};          // 동선·대본 검색어
 const VRE = SM.vre || {};            // 연습 영상 제목에서 찾을 말
-const TRACK_RE = SM.trackRe || [];   // 음원 파일 이름 → 넘버 (곡 이름)
-// 음원 파일 → 넘버. trackMatch 'number' = 파일 앞 번호("4. Land of Lola.mp3"), 'title' = 곡 이름
-function trackNum(name) {
-  const base = String(name).replace(/\.\w+$/, '').normalize('NFC');
-  if (SM.trackMatch === 'number') { const m = base.match(/^\s*(\d+)(?:\s*-\s*(\d+))?\s*[.)_ -]/); return m && numOf(+m[1]) ? +m[1] : 0; }
-  for (const [n, re] of TRACK_RE) if (re.test(base)) return n;
-  return 0;   // 앞 번호는 예전 순서일 수 있어 믿지 않아요 → BGM·효과음은 "기타 음원"으로
-}
 // 큐대사 (show.js): 넘버 → [[구분, 큐]], 기타 음원 → 파일 이름 규칙
 const CUES = SM.cues || {}, ETC_CUES = SM.etcCues || [];
 const cueHtml = rows => rows.map(([l, c, kind]) => `<div>🎯 ${kind ? esc(kind) + ' ' : '큐 '}${l ? `<b>${esc(l)}</b>` : ''}<span class="q">“${esc(c)}”</span></div>`).join('');
 const cueOfFile = name => { const b = String(name).normalize('NFC'); const x = ETC_CUES.find(([re]) => re.test(b)); return x ? [x[1], x[2]] : null; };
-const trackPart = name => SM.trackMatch === 'number' ? +((String(name).match(/^\s*\d+\s*-\s*(\d+)/) || [])[1] || 0) : 0;
-const shortName = name => String(name).normalize('NFC').replace(/\.\w+$/, '').replace(/^\s*M?\d+(-\d+)?\s*[._ -]*/i, '').replace(/_/g, ' ').replace(/\s*\b(MR|AR)\b\s*/gi, ' ').trim();
 const numsIn = v => [...new Set(String(v || '').split(/[^0-9]+/).map(Number).filter(Boolean))];
 const hub = { items: null, async load() {
   if (!this.items) { try { this.items = JSON.parse(localStorage.getItem(SP + 'hub-cache') || '[]'); } catch (e) { this.items = []; } }
@@ -194,18 +198,6 @@ function stagingFind(n) {
 const code = n => 'M' + (SM.pad ? String(n).padStart(2, '0') : n);
 
 // ── 서버 요청 (바쁘면 다시 시도) ──
-async function gasJSON(url, readText) {
-  let last;
-  for (let n = 0; n < 4; n++) {
-    if (n) await new Promise(r => setTimeout(r, 1200 * 2 ** (n - 1) + Math.random() * 1500));
-    let text;
-    try { const r = await fetch(url); text = readText ? await readText(r) : await r.text(); } catch (e) { last = e; continue; }
-    let j; try { j = JSON.parse(text); } catch (e) { last = new Error('서버가 바빠요. 잠시 후 다시 시도해 주세요.'); continue; }
-    if (j && j.error && j.retry) { last = new Error(j.error); continue; }
-    return j;
-  }
-  throw last || new Error('연결 문제');
-}
 async function gasPost(body) {
   for (let n = 0; n < 4; n++) {
     if (n) await new Promise(r => setTimeout(r, 1200 * 2 ** (n - 1) + Math.random() * 1500));
@@ -214,82 +206,6 @@ async function gasPost(body) {
   return { error: '저장하지 못했어요' };
 }
 
-// ── 기기 저장소 (대사 연습과 같은 저장소를 같이 써요: 한 번 받은 음원은 양쪽에서 바로 나와요) ──
-function idbOpen(name, stores) {
-  return new Promise((res, rej) => {
-    if (!window.indexedDB) return rej(new Error('no idb'));
-    let done = false; const fin = (f, v) => { if (!done) { done = true; clearTimeout(tm); f(v); } };
-    const tm = setTimeout(() => fin(rej, new Error('idb blocked')), 3500);
-    const go = ver => {
-      const r = ver ? indexedDB.open(name, ver) : indexedDB.open(name);
-      r.onupgradeneeded = () => { const db = r.result; stores.forEach(s => { if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, { keyPath: 'id' }); }); };
-      r.onsuccess = () => { const db = r.result; if (stores.some(s => !db.objectStoreNames.contains(s))) { const v = db.version + 1; db.close(); return go(v); } db.onversionchange = () => db.close(); fin(res, db); };
-      r.onerror = () => fin(rej, r.error); r.onblocked = () => {};
-    };
-    go();
-  });
-}
-let tdbP = null;
-const tdb = () => tdbP || (tdbP = idbOpen(SP + 'kb-tracks', ['tracks']).catch(e => { tdbP = null; throw e; }));
-const tx = async (mode, fn) => { const db = await tdb(); return new Promise((res, rej) => { const t = db.transaction('tracks', mode), s = t.objectStore('tracks'); const r = fn(s); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); };
-const tget = id => tx('readonly', s => s.get(id));
-const tput = rec => tx('readwrite', s => s.put(rec));
-const tdel = id => tx('readwrite', s => s.delete(id));
-const unb64 = str => { const bin = atob(str), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
-
-// ── 드라이브 파일 목록 ──
-const files = {
-  list: [], by: {}, ok: null, err: '',
-  async load(force) {
-    if (!CLOUD) { this.ok = false; this.err = '드라이브 주소가 설정되지 않았어요.'; return; }
-    try {
-      const j = await gasJSON(CLOUD + '?action=tracks' + (force ? '&fresh=1' : ''));
-      this.list = j.tracks || []; this.err = j.error || ''; this.ok = !j.error;
-      if (this.ok) store.set('mTracks', this.list);
-    } catch (e) { this.ok = false; this.err = '인터넷 연결을 확인해 주세요. (기기에 받아둔 곡은 들을 수 있어요)'; this.list = store.get('mTracks', []) || []; }
-    const by = {};
-    // 같은 넘버에 파일이 여럿이면(보드카 두 버전, 칵테일 사랑 느린·빠른 …) 첫 번째가 기본, 나머지는 추가 버튼
-    [...this.list].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko', { numeric: true })).forEach(t => {
-      if (!t.kind) return;
-      const n = t.kind === 'score' ? (trackNum(t.name) || -1) : trackNum(t.name);   // 0 = 곡 이름이 없는 BGM·효과음
-      if (n < 0) return;
-      const o = by[n] || (by[n] = { ar: null, mr: null, score: null, parts: [] });
-      if (n === 0) { by[0].parts.push({ ...t, part: by[0].parts.length + 1, label: shortName(t.name), note: '' }); return; }
-      const start = (t.name.match(/(\d+)\s*초\s*부터/) || [])[1];
-      const f = { ...t, part: 0, label: shortName(t.name), note: start ? `노래는 ${start}초부터 시작해요` : '' };
-      const pt = trackPart(t.name);
-      if (pt) { f.part = pt; f.label = `${n}-${pt}`; o.parts.push(f); }
-      else if (!o[t.kind]) o[t.kind] = f; else { f.part = o.parts.length + 1; o.parts.push(f); }
-    });
-    this.by = by;
-  },
-  urls: new Map(),
-  async blob(t, onProgress, fresh) {
-    // 휴대폰에 저장해 둔 파일: 크기가 맞고 실제로 읽히는지 확인해요 (아이폰에서 저장본이 깨져 안 열리는 경우가 있어요)
-    if (!fresh) try {
-      const c = await tget(t.id);
-      if (c && c.blob) {
-        if (c.blob.size > 0 && (!t.size || c.blob.size === +t.size)) { try { await c.blob.slice(0, 16).arrayBuffer(); return c.blob; } catch (e) {} }
-        tdel(t.id).catch(() => {});
-      }
-    } catch (e) {}
-    else tdel(t.id).catch(() => {});
-    const j = await gasJSON(CLOUD + '?action=trackGet&id=' + encodeURIComponent(t.id), async r => {
-      if (!(r.body && r.body.getReader)) return r.text();
-      let text = ''; const rd = r.body.getReader(), dec = new TextDecoder(); let got = 0;
-      for (;;) { const { done, value } = await rd.read(); if (done) break; got += value.length; text += dec.decode(value, { stream: true }); onProgress && onProgress(Math.min(1, got * 0.75 / (t.size || 1))); }
-      return text + dec.decode();
-    });
-    if (j.error) throw new Error(j.error);
-    const blob = new Blob([unb64(j.data)], { type: j.mime || 'audio/mpeg' });
-    tput({ id: t.id, name: t.name, blob, at: Date.now() }).catch(() => {});
-    return blob;
-  },
-  async url(t, onProgress) {
-    if (this.urls.has(t.id)) return this.urls.get(t.id);
-    const u = URL.createObjectURL(await this.blob(t, onProgress)); this.urls.set(t.id, u); return u;
-  }
-};
 const durs = store.get('mDur', {}) || {};
 
 // ── 악보 타이밍 (시트 "싱크" 탭을 같이 써요: 음원마다 [페이지, 초]) ──
@@ -328,15 +244,88 @@ async function playFile(n, f, opt = {}) {
   const same = P.file && P.file.id === f.id;
   if (same && !opt.restart && opt.at == null) { if (A.paused) A.play().catch(() => toast('▶를 한 번 더 눌러 주세요')); else A.pause(); return; }
   const at = opt.at != null ? opt.at : 0;
-  P.n = n; P.kind = f.kind; P.file = f; P.loading = true; ui();
+  if (!opt.queued) queueFollow(f);
+  let ok = true;
+  P.src = ''; P.n = n; P.kind = f.kind; P.file = f; P.loading = true; ui();
   try {
     const u = await files.url(f, p => { if (P.file === f) { el('dstat').textContent = `⬇ 받는 중 ${Math.round(p * 100)}%`; el('miniS').textContent = `받는 중 ${Math.round(p * 100)}%`; } });
-    if (P.file !== f) return;
-    A.src = u;
+    if (P.file !== f) return true;
+    A.src = u; P.src = A.src;
     A.onloadedmetadata = () => { try { if (at) A.currentTime = Math.min(at, Math.max(0, A.duration - 0.5)); } catch (e) {} durs[f.id] = A.duration; store.set('mDur', durs); };
     await A.play().catch(() => toast('▶를 한 번 더 눌러 주세요'));
-  } catch (e) { toast('음원을 받지 못했어요: ' + (e.message || '')); }
-  P.loading = false; ui();
+  } catch (e) { if (P.file !== f) return true; ok = false; toast('음원을 받지 못했어요: ' + (e.message || '')); }
+  P.loading = false; ui(); mediaInfo();
+  return ok;
+}
+
+// ── 처음부터 끝까지 이어듣기 (MR만 / AR만) ──
+// 넘버 순서대로, 한 넘버에 파일이 여럿이면(1-1, 1-2 / 느린·빠른) 모두 이어서. 1막·2막을 고르면 그 막만.
+const Q = { on: false, kind: '', act: 0, list: [], i: 0, loop: store.get('mLoop', false) === true, busy: 0 };
+const queueList = (kind, a) => NUMS.filter(x => !a || x.act === a).flatMap(x => files.of(x.n, kind).map(f => ({ n: x.n, f })));
+const queueMissing = (kind, a) => NUMS.filter(x => (!a || x.act === a) && !files.of(x.n, kind).length);
+function queueStart(kind) {
+  const list = queueList(kind, act);
+  if (!list.length) return toast(`${kind.toUpperCase()} 음원이 없어요`);
+  Object.assign(Q, { on: true, kind, act, list, i: 0 });
+  const miss = queueMissing(kind, act);
+  if (miss.length) toast(`${kind.toUpperCase()}이 없는 ${miss.map(x => code(x.n)).join(', ')}은 건너뛰어요`);
+  queuePlay(0);
+}
+async function queuePlay(i, fails = 0, dir = 1) {
+  const my = ++Q.busy, it = Q.list[i]; if (!Q.on || !it) return;
+  const prev = P.n; Q.i = i;
+  // 상세 화면에서 듣던 중이면 악보도 다음 넘버로 같이 넘어가요
+  if (prev && prev !== it.n && DV.n === prev && !el('detailView').classList.contains('hidden')) location.replace('#m=' + it.n);
+  const ok = await playFile(it.n, it.f, { restart: true, at: 0, queued: true });
+  if (my !== Q.busy || !Q.on) return;
+  if (!ok) {   // 못 받은 곡은 건너뛰고, 전부 안 되면 멈춰요
+    if (fails + 1 >= Q.list.length) { queueOff(); return toast('음원을 하나도 받지 못했어요. 인터넷을 확인해 주세요.'); }
+    const nx = queueNextIndex(dir); if (nx < 0) { queueOff(); return; }
+    return queuePlay(nx, fails + 1, dir);
+  }
+  const nx = Q.list[queueNextIndex(1)]; if (nx) files.url(nx.f).catch(() => {});   // 다음 곡 미리 받기 → 끊김 없이, 화면이 꺼져 있어도 이어져요
+}
+const queueNextIndex = d => { const j = Q.i + d; return j >= 0 && j < Q.list.length ? j : (Q.loop ? (j + Q.list.length) % Q.list.length : -1); };
+function queueStep(d) {
+  if (!Q.on) return;
+  if (d < 0 && A.currentTime > 3) { A.currentTime = 0; return; }   // 조금 듣던 중이면 이 곡 처음으로
+  const j = queueNextIndex(d); if (j >= 0) queuePlay(j, 0, d); else if (d < 0) A.currentTime = 0;
+}
+function queueOff() { Q.on = false; Q.busy++; ui(); }
+// 이어듣기 중에 다른 곡을 직접 누르면: 목록에 있으면 거기서부터, AR↔MR을 바꾸면 바꾼 종류로 이어서, 목록에 없으면 이어듣기 끝
+function queueFollow(f) {
+  if (!Q.on) return;
+  let j = Q.list.findIndex(x => x.f.id === f.id);
+  if (j < 0) { const L = queueList(f.kind, Q.act); j = L.findIndex(x => x.f.id === f.id); if (j >= 0) Object.assign(Q, { list: L, kind: f.kind }); }
+  Q.busy++; if (j >= 0) Q.i = j; else Q.on = false;
+}
+A.addEventListener('ended', () => {
+  if (!Q.on || P.loading || !P.src || A.src !== P.src || DV.tap) return;
+  const j = queueNextIndex(1);
+  if (j >= 0) queuePlay(j); else { queueOff(); toast('✅ 끝까지 다 들었어요'); }
+});
+el('qMr').onclick = () => queueStart('mr'); el('qAr').onclick = () => queueStart('ar');
+el('qPrev').onclick = () => queueStep(-1); el('qNext').onclick = () => queueStep(1);
+el('qLoop').onclick = () => { Q.loop = !Q.loop; store.set('mLoop', Q.loop); ui(); toast(Q.loop ? '🔁 끝나면 처음부터 다시 틀어요' : '한 번만 틀어요'); };
+function queueUI() {
+  for (const [id, k] of [['qMr', 'mr'], ['qAr', 'ar']]) {
+    const n = queueList(k, act).length, on = Q.on && Q.kind === k;
+    el(id).textContent = `${on ? '🔊' : '▶'} ${k.toUpperCase()} ${act ? act + '막' : '전체'} 이어듣기${n ? ` (${n})` : ''}`; el(id).classList.toggle('on', on); el(id).disabled = !n;
+  }
+  const L = Q.on ? Q.list : [], known = L.length && L.every(x => durs[x.f.id]);
+  el('qInfo').textContent = Q.on ? `${Q.i + 1} / ${L.length}${known ? ` · 전체 ${mmss(L.reduce((a, x) => a + durs[x.f.id], 0))}` : ''}` : '';
+  ['qPrev', 'qNext', 'qLoop'].forEach(id => el(id).classList.toggle('hidden', !Q.on));
+  el('qLoop').setAttribute('aria-pressed', Q.loop);
+}
+// 잠금 화면·이어폰 버튼
+function mediaInfo() {
+  if (!('mediaSession' in navigator) || !P.file) return;
+  const x = numOf(P.n);
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: x ? `${code(P.n)} ${x.t}` : P.file.label, artist: `${SHOW.name || ''} ${P.kind.toUpperCase()}`, album: Q.on ? `이어듣기 ${Q.i + 1} / ${Q.list.length}` : '' });
+    navigator.mediaSession.setActionHandler('previoustrack', Q.on ? () => queueStep(-1) : null);
+    navigator.mediaSession.setActionHandler('nexttrack', Q.on ? () => queueStep(1) : null);
+  } catch (e) {}
 }
 A.addEventListener('timeupdate', () => { tick(); });
 A.addEventListener('play', ui); A.addEventListener('pause', ui); A.addEventListener('ended', ui);
@@ -356,7 +345,7 @@ function renderList() {
     const o = by[x.n] || { parts: [] };
     const parts = o.parts.map(p => kindBtn(x.n, p, `${p.kind.toUpperCase()} · ${p.label || p.part}`, p.kind === 'mr' ? 'mr' : '')).join('');
     const sc = o.score;
-    return `<div class="card"><div class="num">
+    return `<div class="card${Q.on && P.n === x.n ? ' now' : ''}"><div class="num">
       <div class="badge">${code(x.n)}</div>
       <div><h3>${esc(x.t)}</h3><div class="meta"><span class="chip">${x.act}막</span>${sc ? `<span class="chip">악보 ${pagesOf(sc) || ''}${pagesOf(sc) ? 'p' : ''}</span>` : ''}${x.k ? `<span class="blank" style="font-size:12.5px">${esc(x.k)}</span>` : ''}${x.note ? `<span class="chip">${esc(x.note)}</span>` : ''}${(o.mr && o.mr.note) ? `<span class="chip gold">MR ${esc(o.mr.note.replace('노래는 ', '').replace(' 시작해요', ' 시작'))}</span>` : ''}</div></div>
       <button class="btn" data-open="${x.n}">${sc ? '📄 악보' : '열기 ›'}</button>
@@ -377,14 +366,14 @@ function renderStat() {
   el('stat').innerHTML = files.ok === false ? `⚠️ ${esc(files.err || '드라이브를 불러오지 못했어요.')}` :
     `☁️ 구글 드라이브 "${esc(SHOW.name || '')} 음원" · AR ${c('ar')} · MR ${c('mr')} · 악보 ${c('score')}곡 <button class="pb" id="refresh" style="margin-left:6px">🔄</button>`;
 }
-el('actSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; act = +b.dataset.act; el('actSeg').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); renderList(); };
+el('actSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; act = +b.dataset.act; el('actSeg').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); renderList(); queueUI(); };
 el('q').oninput = e => { q = e.target.value; renderList(); };
 document.addEventListener('click', e => {
   const p = e.target.closest('[data-play]');
   if (p) { const n = +p.dataset.play, all = [files.by[n]?.ar, files.by[n]?.mr, ...(files.by[n]?.parts || [])], f = all.find(x => x && x.id === p.dataset.id); playFile(n, f); return; }
   const o = e.target.closest('[data-open]');
   if (o) { location.hash = 'm=' + o.dataset.open; return; }
-  if (e.target.id === 'refresh') { e.target.disabled = true; files.load(true).then(() => { renderStat(); renderList(); if (DV.n) openDetail(DV.n, true); }); }
+  if (e.target.id === 'refresh') { e.target.disabled = true; files.load(true).then(() => { renderStat(); renderList(); queueUI(); if (DV.n) openDetail(DV.n, true); }); }
 });
 
 // ── 상세 화면 ──
@@ -519,7 +508,7 @@ el('timingBtn').onclick = async () => {
   let t = timingTrack(); if (!t) return toast('이 넘버는 음원이 없어요');
   el('tapBox').classList.remove('hidden'); el('timingBtn').classList.add('on');
   DV.tap = { times: [[0, 0]], track: t };
-  await playFile(DV.n, t, { at: 0, restart: true }); try { A.currentTime = 0; } catch (e) {}
+  queueOff(); await playFile(DV.n, t, { at: 0, restart: true }); try { A.currentTime = 0; } catch (e) {}
   goPage(0); tapUI();
 };
 function tapUI() { const n = DV.tap ? DV.tap.times.length : 0; el('tapBtn').textContent = n >= DV.pages ? '다 맞췄어요 — 저장해 주세요' : `👆 ${n + 1}페이지 시작`; el('tapBtn').disabled = n >= DV.pages; }
@@ -566,9 +555,10 @@ function ui() {
   const playing = P.file && !A.paused;
   // 미니 플레이어
   const x = numOf(P.n);
-  el('mini').classList.toggle('hidden', !P.file || (!el('detailView').classList.contains('hidden') && P.n === DV.n));
+  el('mini').classList.toggle('hidden', !P.file || (!Q.on && !el('detailView').classList.contains('hidden') && P.n === DV.n));
+  queueUI();
   if (P.file && !x) { el('miniT').textContent = P.file.label || '기타 음원'; el('miniS').textContent = P.loading ? '받는 중…' : `${P.kind.toUpperCase()} · ${playing ? '재생 중' : '일시정지'}`; }
-  if (P.file && x) { el('miniT').textContent = `${code(P.n)} ${x.t}`; el('miniS').textContent = P.loading ? '받는 중…' : `${P.file.part ? P.n + '-' + P.file.part + ' ' : ''}${P.kind.toUpperCase()} · ${playing ? '재생 중' : '일시정지'}`; }
+  if (P.file && x) { el('miniT').textContent = `${code(P.n)} ${x.t}`; el('miniS').textContent = P.loading ? '받는 중…' : `${P.file.part ? P.n + '-' + P.file.part + ' ' : ''}${P.kind.toUpperCase()} · ${Q.on ? `${Q.i + 1}/${Q.list.length} · ` : ''}${playing ? '재생 중' : '일시정지'}`; }
   el('miniPP').textContent = playing ? '⏸' : '▶';
   // 상세
   const here = P.file && P.n === DV.n;
@@ -580,7 +570,7 @@ function ui() {
   if (!el('listView').classList.contains('hidden')) renderList();
 }
 el('miniPP').onclick = () => { if (A.paused) A.play().catch(() => {}); else A.pause(); };
-el('miniX').onclick = () => { A.pause(); P.file = null; ui(); };
+el('miniX').onclick = () => { A.pause(); P.file = null; queueOff(); };
 el('miniOpen').onclick = () => { if (P.n) location.hash = 'm=' + P.n; };
 
 // ── 라우팅 ──
@@ -590,7 +580,7 @@ function route() {
   else { el('detailView').classList.add('hidden'); el('listView').classList.remove('hidden'); stopTap(true); renderList(); ui(); }
 }
 window.addEventListener('hashchange', route);
-(async () => { renderList(); await files.load(); renderStat(); route(); })();
+(async () => { if (files.cached()) renderStat(); renderList(); queueUI(); await files.load(); renderStat(); route(); })();
 }
 </script>
 <script>if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});</script>

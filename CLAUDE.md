@@ -26,12 +26,12 @@
 ## 2. 구조
 
 ```
-core/        공통 (모든 공연) — index.html app.js music.html practice.html cuesheet.html scriptlib.js sw.js apps-script-update.html
+core/        공통 (모든 공연) — index.html app.js music.html practice.html cuesheet.html mycue.html offline.html scriptlib.js hublib.js sw.js apps-script-update.html
 core/apps-script/Code.template.gs
 shows/<dir>/ show.js config.js staging.html manifest.webmanifest icon-192/512.png apple-touch-icon.png hub-guide.html practice-guide.html README.md
 site/        index.html(공연 목록, shows.json 읽음) new-show.html(새 공연 zip 만들기)
 tools/build.js   core → _site/<dir>/, 그 위에 shows/<dir>/ 덮어쓰기, apps-script/Code.gs·version.json 생성, shows.json
-tests/       gas-server.js(가짜 Apps Script) sample-data.json smoke.py
+tests/       gas-server.js(가짜 Apps Script) sample-data.json smoke.py features.py(이어듣기·오프라인·큐시트 MR·내 등장 큐)
 docs/        사람용 기록 (사이트엔 안 올라감)
 ```
 
@@ -49,13 +49,20 @@ docs/        사람용 기록 (사이트엔 안 올라감)
 ### scriptlib.js
 대본 해석 공통(대사 연습·큐시트·홈 장면 목록·연습 리포트): `stagingState(html)`, `htmlToText`, `stateToScript(state)→{text,title}`, `parseScript(text)→{lines,scenes,roles}`, `songSegments(lines)`, `songOf/songTitle/trackNum`, `tokens(role)`, `GROUP`(ALL·모두·앙상블…). IIFE에서 `window`로 내보냄. practice.html 본문은 `{ … }` 블록이라 그 안의 변수는 콘솔에서 안 보여요.
 
+### hublib.js · 음원과 공연장 기능 (2026-12-28)
+- `HubLib`: `files`(드라이브 음원 목록 `load/cached/of(n,kind)/stored/blob/url`), `loadState()`(정리본: 공유본·파일 중 최신, 오프라인이면 기기에 받아둔 공유본), `sharedGet/sharedPut`, `gasJSON`, `trackNum`, `code`. music·cuesheet·mycue·offline이 `hublib.js?v=N`으로 불러요 — 고치면 **네 파일의 N을 같이** 올리기. practice.html은 자기 코드를 따로 써요(음원 저장소 `kb-tracks`는 공유).
+- music.html 이어듣기: `Q`(on, kind, act, list, i, loop), `queueStart/queuePlay/queueStep/queueFollow`. 다음 곡은 미리 받고, 못 받은 곡은 건너뜀. BGM·효과음(넘버 0)은 이어듣기에 안 들어감.
+- cuesheet.html 진행 모드 재생: `PL`, `plCue/plPlay/plStop/plFade`. **자동 재생은 일부러 안 함**(▶를 눌러야 나옴), 다음 큐로 넘겨도 계속 재생. 큐마다 고른 음원은 `cue-pick`. 아이폰은 volume을 못 바꿔 "서서히 끄기"를 숨김. 진행 모드 동안 `fullFrame()`이 허브 iframe을 화면 전체로.
+- offline.html 모두 받아두기: index.html·app.js에서 `?v=`와 `*_V` 숫자를 읽어 같은 주소로 Cache(`SP+'kb-hub-v1'`, sw.js와 같은 이름)에 저장 + 공유본(`kb-staging`) + 음원(`kb-tracks`). 그래서 **`const XXX_V = 숫자` 형식을 바꾸면 안 돼요.** 새 화면을 만들면 `pageList()`에도 추가.
+- mycue.html 내 등장 큐: 정리본 글에서 등장·퇴장·첫 대사·노래를 규칙으로 찾음(`flatten → moves/subjects → build`). 추정이라 빠지거나 틀릴 수 있다고 화면에 적어 둠.
+
 ### app.js 요점
 - `S` = 탭 정의(fields, sort, hidden, custom, hideTab). `RENDER`, `EMBED`(iframe 탭: staging, practice, cues), `renderPage`, `renderHome`, `acts`(편집 버튼), `SETTINGS`(기본정보 탭: venue, director, map, folder, m_label, m_date, **archived**).
 - 기록 보관: `isArch()`(기본정보 archived === '보관 중'), `canEdit(sec)`, `ARCH_OPEN=['archive','feedback']`.
 - 장면 목록: `stgState()`(공유본/파일 중 최신), `loadScenes()`, `sceneIdx/sceneName/sceneNo` — 공연 당일 `scene` 칸, 장면 순서 보기 `sdScene`.
 - 연습 리포트 `renderReport()` — `?action=progress` + 정리본 배역.
 - Apps Script 버전 확인 `checkCodeVersion()` — `apps-script/version.json` vs `?action=version` → 홈 `#gsWarn`.
-- 고친 파일을 폰이 새로 받게: `index.html`의 `app.js?v=`·`show.js?v=`·`scriptlib.js?v=`·`config.js?v=`, app.js의 `MUSIC_V / PRACTICE_V / CUES_V / STAGING_V`(iframe 주소 버전). sw.js는 네트워크 우선 + 오프라인 캐시(`SP+'kb-hub-v1'`, 자기 store 앞말 것만 정리).
+- 고친 파일을 폰이 새로 받게: `index.html`의 `app.js?v=`·`show.js?v=`·`scriptlib.js?v=`·`config.js?v=`, app.js의 `MUSIC_V / PRACTICE_V / CUES_V / STAGING_V / MYCUE_V / OFFLINE_V`(iframe 주소 버전). sw.js는 네트워크 우선 + 오프라인 캐시(`SP+'kb-hub-v1'`, 자기 store 앞말 것만 정리).
 - **함정**: 저장 이름 앞말을 일괄 치환하다 CSS 클래스(`sd-grp` 등)까지 바뀐 적 있어요. `SP + '…'`는 저장 이름에만.
 
 ### Code.gs (Apps Script 웹 앱, 시트에 붙어 있음)
@@ -77,6 +84,7 @@ node tools/build.js
 node tests/gas-server.js _site/kinkyboots tests/sample-data.json      # :8765
 SEED=someday node tests/gas-server.js _site/someday tests/sample-data.json
 python3 tests/smoke.py
+python3 tests/features.py      # 새 기능 + 오프라인. 서버를 스스로 켜고 꺼요 (8765가 비어 있어야 함)
 ```
 - 같은 줄에 `pkill -f gas-server.js`를 넣으면 그 셸까지 죽어요 — 따로 실행.
 - 바깥 주소(cdnjs 등)는 막혀 있을 수 있어요. new-show.html 테스트 땐 jszip·xlsx를 npm으로 받아 playwright `route`로 대신 주기.
@@ -84,6 +92,6 @@ python3 tests/smoke.py
 
 ## 4. 남은 일 / 제안 (사용자와 합의 전)
 
-공연 전 추천 순서 4 → 1 → 2 → 3:
-1. 공연장용 "모두 받아두기"(MR 전체·정리본·큐시트 오프라인) 2. 큐시트 진행 모드에서 MR 바로 재생 3. 배우별 "내 등장 큐" 4. 새 주소 팀 공지 문구.
+2026-12-28에 만듦: 모두 받아두기, 큐시트 MR 재생, 내 등장 큐, MR·AR 전곡 이어듣기, 새 주소 공지 문구.
+공연 전에 할 일은 실제 기기 확인(아이폰·공연장 노트북에서 받기 → 비행기 모드 → 재생)과 버그 수정만. 썸데이 리허설(01-09) 뒤로는 새 기능을 넣지 않기.
 공연 뒤: 매일 자동 점검(Actions), 예전 저장소 → 새 주소 리다이렉트(+ 예전 서비스워커 정리), 두 공연 기록 보관 모드·`ended:true`, (선택) Apps Script 공통 라이브러리 — 요청 지연·PropertiesService 분리 문제로 공연 뒤로 미뤘어요.

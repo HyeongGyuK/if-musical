@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>내 등장 큐</title>
+<style>
+:root{--ink:#1d1d1f;--sub:#6e6e73;--line:#e5e5ea;--bg:#f5f5f7;--card:#fff;--in:#2b8a3e;--out:#c92a2a;--talk:#1c7ed6;--song:#7c3aed}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5;word-break:keep-all;padding-bottom:60px}
+button,input{font:inherit;color:inherit}
+.wrap{max-width:860px;margin:0 auto;padding:14px 12px}
+h1{font-size:20px;margin:0}h1 small{display:block;font-size:12.5px;color:var(--sub);font-weight:400;margin-top:2px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px 14px;margin:12px 0}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:14px;cursor:pointer}
+.chips button[aria-pressed="true"]{background:#1d1d1f;color:#fff;border-color:#1d1d1f;font-weight:700}
+.chips .f[aria-pressed="false"]{opacity:.55}
+.stat{font-size:12.5px;color:var(--sub)}
+.ex{width:100%;border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-top:10px;background:#fafafa}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.btn{border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 13px;cursor:pointer;font-size:14px;white-space:nowrap}
+.scene{font-weight:800;font-size:14px;margin:18px 2px 6px}
+.row{display:grid;grid-template-columns:74px 1fr;gap:4px 10px;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:12px;padding:9px 12px;margin:0 0 6px}
+.row.in{border-left-color:var(--in)}.row.out{border-left-color:var(--out)}.row.talk{border-left-color:var(--talk)}.row.song{border-left-color:var(--song)}
+.k{font-weight:800;font-size:13px;padding-top:1px}.in .k{color:var(--in)}.out .k{color:var(--out)}.talk .k{color:var(--talk)}.song .k{color:var(--song)}
+.cue{font-size:13px;color:var(--sub)}.cue b{color:var(--ink)}
+.act{font-weight:700}
+.empty{color:var(--sub);text-align:center;padding:30px 0}
+@media print{
+  body{background:#fff;padding:0;font-size:10.5pt}.noprint{display:none!important}.wrap{padding:0;max-width:none}
+  .row{break-inside:avoid;border:0;border-bottom:1px solid #ccc;border-left:4px solid #999;border-radius:0;margin:0;padding:4px 8px}
+  .scene{margin:10px 0 2px;break-after:avoid}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="ttl">내 등장 큐<small id="src">정리본을 불러오는 중…</small></h1>
+  <div class="box noprint">
+    <div class="stat" style="margin-bottom:8px">배역을 골라 주세요. 여러 개를 맡았으면 여러 개 눌러도 돼요.</div>
+    <div class="chips" id="roles"></div>
+    <input class="ex" id="extra" placeholder="정리본에 다르게 적힌 내 이름 (예: 조2, 민정)" aria-label="정리본에 다르게 적힌 내 이름">
+  </div>
+  <div class="bar noprint">
+    <div class="chips" id="kinds"><button class="f" data-k="in">등장</button><button class="f" data-k="out">퇴장</button><button class="f" data-k="talk">첫 대사</button><button class="f" data-k="song">노래</button></div>
+    <span style="flex:1"></span>
+    <button class="btn" id="linkBtn">🔗 링크 공유</button><button class="btn" id="printBtn">🖨 인쇄</button>
+  </div>
+  <p class="stat noprint">동선·대본 정리본에 적힌 글에서 자동으로 찾은 목록이에요. 정리본에 등장·퇴장이 안 적혀 있으면 빠질 수 있으니, <b>연습 때 한 번 맞춰 보고</b> 빠진 건 정리본에 적어 주세요. 정리본을 고치면 여기도 바뀌어요.</p>
+  <div id="list"><div class="empty">불러오는 중…</div></div>
+</div>
+<script src="show.js"></script>
+<script src="config.js"></script>
+<script src="scriptlib.js"></script>
+<script src="hublib.js?v=1"></script>
+<script>
+{
+'use strict';
+const SHOW = window.SHOW || {}, SP = SHOW.store || '';
+const el = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = { get(k, d) { try { const v = localStorage.getItem(SP + 'myc-' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(SP + 'myc-' + k, JSON.stringify(v)); } catch (e) {} } };
+const lp = k => { try { return JSON.parse(localStorage.getItem(SP + 'lp-' + k)); } catch (e) { return null; } };
+const SOMEDAY = (SHOW.practice || {}).scriptFormat === 'someday';
+const ALLWORD = ['모두', '전원', '다같이', '다 같이', 'ALL', '전 배역'];
+const isAll = t => GROUP.has(t) || GROUP.has(String(t).toUpperCase());
+
+// ── 정리본을 순서대로 한 줄씩: 대사·노래·지문·메모 ──
+// {scene, t:'line'|'note'|'song', role, text, sung, before} — note의 role은 그 메모가 달린 줄의 배역, before는 메모 바로 앞까지의 대사
+function flatten(st) {
+  const out = [];
+  const HL = /<span class="hl-[^"]*">([\s\S]*?)<\/span>/g;
+  (st.tabs || []).forEach(tab => {
+    const scene = 'SCENE ' + htmlToText(tab.tabName || tab.title || '').replace(/^#\s*/, '#'); let inSong = false;
+    (tab.blocks || []).forEach(bl => (bl.lines || []).forEach(l => {
+      const raw = String(l.text || ''); let role = htmlToText(l.role || '');
+      const notes = who => { let m; const got = []; HL.lastIndex = 0; while ((m = HL.exec(raw))) got.push({ a: m.index, b: HL.lastIndex, text: htmlToText(m[1]) });
+        // 바로 이어 붙은 메모는 한 문장이에요 ("… 한 바퀴" + "돌고 퇴장")
+        const L = []; got.forEach(g => { const q = L[L.length - 1]; if (q && !htmlToText(raw.slice(q.b, g.a))) { q.text += ' ' + g.text; q.b = g.b; } else L.push(g); });
+        L.forEach(g => out.push({ scene, t: 'note', role: who, text: g.text, before: noCue(raw.slice(0, g.a)) }));
+        // 대사 안의 지문: "(퇴장)", "(들어오며) 미안!"
+        parens(noCue(raw), who);
+      };
+      const parens = (t, who) => {
+        for (const m of t.matchAll(/[(（]([^)）]{2,80})[)）]/g)) if (test(m[1])) out.push({ scene, t: 'note', role: who, text: m[1], before: t.slice(0, m.index).trim(), owned: true });
+        if (/^[가-힣\d, ·]{2,16}\s(?:등장|퇴장)\.?$/.test(t)) out.push({ scene, t: 'note', role: '', text: t });   // 대사 칸에 "롤라 퇴장."만 적힌 줄
+      };
+      if (!role) {
+        const text = htmlToText(raw);
+        const song = !SOMEDAY && l.type === 'box' && text.match(/^🎵?\s*(SONG.*)$/i);
+        if (song) out.push({ scene, t: 'song', text: song[1].replace(/\s*\(대본[^)]*\)\s*$/, '') });
+        else if (text) out.push({ scene, t: 'note', role: '', text });
+        return;
+      }
+      if (SOMEDAY) {
+        const sg = role.match(/^M\s*(\d+)(?:-\d+)?\.?\s*(.*)$/), pr = role.match(/^[(（]\s*(.+?)\s*[)）]$/) || role.match(/^\d+\.\s*(.+)$/);
+        if (sg) { inSong = true; out.push({ scene, t: 'song', text: `M${sg[1]}. ${sg[2] || songTitle(+sg[1])}` }); }
+        if (sg || (pr && inSong)) {
+          const who = sg ? '모두' : pr[1]; notes(sg ? '' : who);
+          sungParts(raw, who).forEach(([r, t]) => out.push({ scene, t: 'line', role: r.replace(/·/g, ', '), text: t, sung: true })); return;
+        }
+        if (pr) role = pr[1]; else inSong = false;
+        role = role.replace(/·/g, ', ');
+        notes(role); const t = noCue(raw); if (t) out.push({ scene, t: 'line', role, text: t });
+      } else {
+        // 킹키부츠의 색칠은 대사 글자 자체라 메모로 보지 않아요
+        const t = htmlToText(raw); if (t) parens(t, role); if (t) out.push({ scene, t: 'line', role, text: t.replace(/^♪\s*/, ''), sung: /^♪/.test(t) });
+      }
+    }));
+  });
+  return out;
+}
+
+// ── "누가 등장·퇴장하는지" 글에서 찾기 ──
+const IN = /등장|들어오|들어온|들어와|입장|나온다|나오기|나오는|나와서|나타나/g, OUT = /퇴장|나가는|나간다|나가며|나가고|나감|뛰쳐나가|\bout\b/gi;
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const test = t => [IN, OUT].some(re => { re.lastIndex = 0; return re.test(mask(t)); });
+// 길 이름(퇴장로)과 "퇴장하지 않고 / 퇴장하려고"는 빼요. 글자 위치는 그대로
+const mask = t => t.replace(/(?:조명|불|음악|노래|전화)\S{0,2}\s*(?:들어오|들어온|나오|나온)\S*/g, m => '○'.repeat(m.length)).replace(/입퇴장로|등퇴장로|퇴장로|등퇴장|입퇴장|퇴장하(?:지\s*않|려)\S*/g, m => '○'.repeat(m.length));
+let NAME_RE = null;
+function setNames(names) {   // 긴 이름부터 (어린찰리 · 찰리아빠를 찰리로 잘못 보지 않게)
+  const L = [...new Set([...names, ...ALLWORD])].filter(n => n.length >= 2).sort((a, b) => b.length - a.length);
+  NAME_RE = new RegExp('(?<![가-힣A-Za-z0-9])(?:공장\\s*)?(' + L.map(n => reEsc(n).replace(/^어린/, '어린\\s*')).join('|') + ')(?!\\d)', 'g');
+}
+const namesIn = s => [...s.matchAll(NAME_RE)].map(m => ({ n: m[1].replace(/\s+/g, ''), i: m.index, e: m.index + m[0].length }));
+const JOIN = /^\s*(?:와|과|랑|이랑|하고|및|[,，·・&+]|그리고)\s*$/;
+function subjects(seg, vi, ve, owner) {
+  const all = namesIn(seg);
+  const chainFrom = k => { const r = [all[k].n]; for (let j = k + 1; j < all.length && JOIN.test(seg.slice(all[j - 1].e, all[j].i)); j++) r.push(all[j].n); return r; };
+  // "들어오는 지해", "등장하는 연수와 썸데이" → 뒤에 오는 이름
+  const tail = seg.slice(ve).match(/^(?:하|되)?(?:는|던|한)?\s+/) || seg.slice(ve).match(/^\s+/);
+  const attributive = /(?:는|던|온)$/.test(seg.slice(vi, ve)) || /^(?:하는|되는|는|던|한)\s/.test(seg.slice(ve));
+  if (attributive && tail) { const k = all.findIndex(x => x.i === ve + tail[0].length); if (k >= 0) return chainFrom(k); }
+  // 그 외에는 바로 앞에 나온 이름 (묶여 있으면 모두)
+  // ("연수에게", "연수 주위", "찰리를 잡고"처럼 움직이는 사람이 아닌 이름은 빼요. "찰리를 데리고 나간다"는 둘 다)
+  const NOT = /^(?:에게|한테|의\s|\s*\S*씬|\s*(?:주위|쪽|앞|옆|뒤|방향|머리|대사\s*(?:뒤|후|전))|\s*바(?:로|에|에서|\s|$|[.,])|(?:을|를)(?!\s*데리고))/;
+  const cond = x => /^(?:이|가)\s/.test(seg.slice(x.e)) && /[가-힣]면\s/.test(seg.slice(x.e, vi));   // "찰리가 계단 가면 등장" → 등장하는 건 다른 사람
+  const prev = all.filter(x => x.e <= vi && !NOT.test(seg.slice(x.e)) && !cond(x));
+  if (prev.length) {
+    let k = all.indexOf(prev[prev.length - 1]);
+    const gap = seg.slice(all[k].e, vi);
+    if (!/직원들|사람들|지원자|깡패|아이들|손님/.test(gap)) {
+      const r = [all[k].n];
+      const w = all[k - 1]; if (w && /^를?\s*데리고/.test(seg.slice(all[k].e).replace(/^을/, '')) ) r.push(w.n);
+      while (k > 0 && JOIN.test(seg.slice(all[k - 1].e, all[k].i))) r.unshift(all[--k].n);
+      return r;
+    }
+    return [];
+  }
+  return owner ? tokens(owner) : [];
+}
+function moves(note) {
+  const res = [], txt = note.text.replace(/\((?:단체씬 정리본|연습대본[^)]*|대본[^)]*)\)/g, ' ');
+  // 한 메모에 여러 사람 동선이 있으면 나눠서 봐요
+  txt.split(/\s[•\/→]\s|(?<=[.!?])\s+|(?=[①-⑳])|\s(?=\d\)\s)|\s\|\s/).forEach(seg0 => {
+    const seg = seg0.trim(); if (!seg) return;
+    const s = mask(seg);
+    for (const [k, re] of [['in', IN], ['out', OUT]]) { re.lastIndex = 0; let m; while ((m = re.exec(s))) res.push({ k, who: subjects(s, m.index, m.index + m[0].length, note.role), text: seg }); }
+  });
+  return res;
+}
+
+// ── 내 배역의 큐 모으기 ──
+const GAP = 12;   // 내 대사 사이에 다른 대사가 이만큼 있으면 "다시 대사"로 알려줘요
+function build(items, mine) {
+  const has = role => tokens(role).some(t => mine.has(t));
+  const rows = []; let prev = null, scene = '', away = 0, first = true, song = null, songMine = false;
+  const cueOf = p => p ? { by: p.role, text: p.text } : null;
+  items.forEach(x => {
+    if (x.scene !== scene) { scene = x.scene; first = true; away = 0; song = null; }
+    if (x.t === 'song') { const n = songOf(x.text); song = n ? `${HubLib.code(n)}. ${songTitle(n)}` : x.text; songMine = false; return; }
+    if (x.t === 'note') {
+      const got = new Map();
+      moves(x).forEach(m => { const all = m.who.some(isAll); if (all || m.who.some(w => mine.has(w))) got.set(m.k + m.text, { ...m, all }); });
+      got.forEach(m => rows.push({ scene, k: m.k, cue: x.before ? { by: x.role, text: x.before } : cueOf(prev), act: m.text, all: m.all }));
+      return;
+    }
+    const me = has(x.role);
+    if (x.sung && song && !songMine && (me || tokens(x.role).some(isAll))) { songMine = true; rows.push({ scene, k: 'song', cue: cueOf(prev), act: song, sub: `${me ? '' : '다 같이 · '}첫 가사 “${cut(x.text, 34, true)}”` }); }
+    if (me && !x.sung) { if (first || away >= GAP) rows.push({ scene, k: 'talk', cue: cueOf(prev), act: `“${cut(x.text, 60, true)}”`, again: !first }); first = false; away = 0; }
+    else if (!me) away++; else away = 0;
+    // 메모가 앞줄 안에 있던 대사는 note가 먼저 나와요
+    prev = x;
+  });
+  // 노래 표시가 두 번 겹치면 하나만
+  return rows.filter((r, i) => !(i && rows[i - 1].k === r.k && rows[i - 1].act === r.act && rows[i - 1].scene === r.scene));
+}
+const cut = (s, n, head) => s.length <= n ? s : head ? s.slice(0, n) + '…' : '…' + s.slice(-n);
+
+let ITEMS = [], ROLES = [];
+const P0 = new URLSearchParams(location.search).get('r');
+let sel = P0 ? P0.split(',').filter(Boolean) : store.get('roles', null), extra = P0 ? '' : store.get('extra', '') || '';
+let kinds = store.get('kinds', ['in', 'out', 'talk', 'song']);
+const extras = () => extra.split(/[,，\s]+/).map(s => s.trim()).filter(s => s.length >= 2);
+function render() {
+  el('roles').innerHTML = ROLES.map(r => `<button data-r="${esc(r)}" aria-pressed="${sel.includes(r)}">${esc(r)}</button>`).join('');
+  el('kinds').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', kinds.includes(b.dataset.k)));
+  const mine = new Set([...sel, ...extras()]);
+  el('ttl').firstChild.textContent = mine.size ? `${[...mine].join(' · ')} 등장 큐` : '내 등장 큐';
+  if (!mine.size) { el('list').innerHTML = '<div class="empty">위에서 배역을 골라 주세요.</div>'; return; }
+  setNames([...ROLES, ...extras(), '직원들', '엔젤들', '남직원', '여직원']);
+  const rows = build(ITEMS, mine).filter(r => kinds.includes(r.k)); let sc = '';
+  const L = { in: '▶ 등장', out: '◀ 퇴장', talk: '💬 첫 대사', song: '🎵 노래' };
+  el('list').innerHTML = rows.map(r => (r.scene !== sc ? `<div class="scene">${esc(sc = r.scene)}</div>` : '') +
+    `<div class="row ${r.k}"><div class="k">${r.again ? '💬 다시' : L[r.k]}</div><div><div class="cue">큐 · ${r.cue ? `${r.cue.by ? `<b>${esc(r.cue.by)}</b> ` : ''}“${esc(cut(r.cue.text, 46))}”` : '장면 시작'}</div><div class="act">${esc(r.act)}${r.all ? ' <span class="stat">(모두)</span>' : ''}</div>${r.sub ? `<div class="stat">${esc(r.sub)}</div>` : ''}</div></div>`).join('') || '<div class="empty">이 배역의 큐를 찾지 못했어요.<br>정리본에 다르게 적힌 이름이 있으면 위 칸에 적어 주세요.</div>';
+}
+el('roles').onclick = e => { const b = e.target.closest('button'); if (!b) return; const r = b.dataset.r; sel = sel.includes(r) ? sel.filter(x => x !== r) : [...sel, r]; store.set('roles', sel); render(); };
+el('extra').value = extra; el('extra').oninput = () => { extra = el('extra').value; store.set('extra', extra); render(); };
+el('kinds').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; kinds = kinds.includes(k) ? kinds.filter(x => x !== k) : [...kinds, k]; store.set('kinds', kinds); render(); };
+el('printBtn').onclick = () => window.print();
+el('linkBtn').onclick = async () => {
+  const u = new URL('mycue.html', location.href); u.searchParams.set('r', [...sel, ...extras()].join(','));
+  const title = `${SHOW.name || ''} ${el('ttl').firstChild.textContent}`;
+  try { if (navigator.share) return await navigator.share({ title, url: u.href }); } catch (e) { if (e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(u.href); el('linkBtn').textContent = '✅ 복사했어요'; } catch (e) { prompt('이 주소를 복사해 주세요', u.href); }
+  setTimeout(() => { el('linkBtn').textContent = '🔗 링크 공유'; }, 2000);
+};
+(async () => {
+  const [st, from] = await HubLib.loadState();
+  if (!st) { el('src').textContent = '정리본을 찾지 못했어요.'; el('list').innerHTML = '<div class="empty">동선·대본 정리본을 불러오지 못했어요.</div>'; return; }
+  ITEMS = flatten(st);
+  ROLES = parseScript(stateToScript(st).text).roles.map(r => r.name);
+  if (!sel) sel = ((lp('mySummary') || {}).roles || []).filter(r => ROLES.includes(r));   // 처음엔 대사 연습에서 고른 배역
+  const known = sel.filter(r => ROLES.includes(r)), other = sel.filter(r => !ROLES.includes(r));
+  if (other.length) { extra = [...extras(), ...other].join(', '); el('extra').value = extra; } sel = known;
+  const d = st.lastSavedAt ? new Date(+st.lastSavedAt) : null;
+  el('src').textContent = `${SHOW.name || ''} · ${from}${d ? ` · ${d.getMonth() + 1}/${d.getDate()} 저장` : ''}`;
+  render();
+})();
+}
+</script>
+</body>
+</html>

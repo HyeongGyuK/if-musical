@@ -1,0 +1,151 @@
+// 허브 공통 — 드라이브 음원 목록·기기 저장소·정리본 읽기 (음악, 큐시트, 내 등장 큐, 모두 받아두기가 같이 써요)
+// 넘버 목록과 음원 찾는 규칙은 show.js(SHOW.music)에서 읽어요. 고치면 이 파일을 부르는 곳의 hublib.js?v= 숫자를 올려주세요.
+(function () {
+'use strict';
+const SHOW = window.SHOW || {}, SM = SHOW.music || {}, SP = SHOW.store || '';
+const CLOUD = (window.HUB_CONFIG && HUB_CONFIG.scriptUrl) || '';
+const store = { get(k, d) { try { const v = localStorage.getItem(SP + 'lp-' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(SP + 'lp-' + k, JSON.stringify(v)); } catch (e) {} } };
+const NUMS = SM.nums || [], TRACK_RE = SM.trackRe || [];
+const numOf = n => NUMS.find(x => x.n === n);
+// 음원 파일 → 넘버. trackMatch 'number' = 파일 앞 번호("4. Land of Lola.mp3"), 'title' = 곡 이름
+function trackNum(name) {
+  const base = String(name).replace(/\.\w+$/, '').normalize('NFC');
+  if (SM.trackMatch === 'number') { const m = base.match(/^\s*(\d+)(?:\s*-\s*(\d+))?\s*[.)_ -]/); return m && numOf(+m[1]) ? +m[1] : 0; }
+  for (const [n, re] of TRACK_RE) if (re.test(base)) return n;
+  return 0;   // 앞 번호는 예전 순서일 수 있어 믿지 않아요 → BGM·효과음은 "기타 음원"으로
+}
+const trackPart = name => SM.trackMatch === 'number' ? +((String(name).match(/^\s*\d+\s*-\s*(\d+)/) || [])[1] || 0) : 0;
+const shortName = name => String(name).normalize('NFC').replace(/\.\w+$/, '').replace(/^\s*M?\d+(-\d+)?\s*[._ -]*/i, '').replace(/_/g, ' ').replace(/\s*\b(MR|AR)\b\s*/gi, ' ').trim();
+
+// ── 서버 요청 (바쁘면 다시 시도) ──
+async function gasJSON(url, readText) {
+  let last;
+  if (navigator.onLine === false) throw new Error('인터넷이 연결되어 있지 않아요');   // 기다리지 않고 바로 저장본으로
+  for (let n = 0; n < 4; n++) {
+    if (n) await new Promise(r => setTimeout(r, 1200 * 2 ** (n - 1) + Math.random() * 1500));
+    let text;
+    try { const r = await fetch(url); text = readText ? await readText(r) : await r.text(); } catch (e) { last = e; continue; }
+    let j; try { j = JSON.parse(text); } catch (e) { last = new Error('서버가 바빠요. 잠시 후 다시 시도해 주세요.'); continue; }
+    if (j && j.error && j.retry) { last = new Error(j.error); continue; }
+    return j;
+  }
+  throw last || new Error('연결 문제');
+}
+// ── 기기 저장소 (대사 연습과 같은 저장소를 같이 써요: 한 번 받은 음원은 양쪽에서 바로 나와요) ──
+function idbOpen(name, stores) {
+  return new Promise((res, rej) => {
+    if (!window.indexedDB) return rej(new Error('no idb'));
+    let done = false; const fin = (f, v) => { if (!done) { done = true; clearTimeout(tm); f(v); } };
+    const tm = setTimeout(() => fin(rej, new Error('idb blocked')), 3500);
+    const go = ver => {
+      const r = ver ? indexedDB.open(name, ver) : indexedDB.open(name);
+      r.onupgradeneeded = () => { const db = r.result; stores.forEach(s => { if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, { keyPath: 'id' }); }); };
+      r.onsuccess = () => { const db = r.result; if (stores.some(s => !db.objectStoreNames.contains(s))) { const v = db.version + 1; db.close(); return go(v); } db.onversionchange = () => db.close(); fin(res, db); };
+      r.onerror = () => fin(rej, r.error); r.onblocked = () => {};
+    };
+    go();
+  });
+}
+let tdbP = null;
+const tdb = () => tdbP || (tdbP = idbOpen(SP + 'kb-tracks', ['tracks']).catch(e => { tdbP = null; throw e; }));
+const tx = async (mode, fn) => { const db = await tdb(); return new Promise((res, rej) => { const t = db.transaction('tracks', mode), s = t.objectStore('tracks'); const r = fn(s); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); };
+const tget = id => tx('readonly', s => s.get(id));
+const tput = rec => tx('readwrite', s => s.put(rec));
+const tdel = id => tx('readwrite', s => s.delete(id));
+const unb64 = str => { const bin = atob(str), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+
+// ── 드라이브 파일 목록 ──
+const files = {
+  list: [], by: {}, ok: null, err: '',
+  async load(force) {
+    if (!CLOUD) { this.ok = false; this.err = '드라이브 주소가 설정되지 않았어요.'; return; }
+    try {
+      const j = await gasJSON(CLOUD + '?action=tracks' + (force ? '&fresh=1' : ''));
+      this.list = j.tracks || []; this.err = j.error || ''; this.ok = !j.error;
+      if (this.ok) store.set('mTracks', this.list); else if (!this.list.length) this.list = store.get('mTracks', []) || [];
+    } catch (e) { this.ok = false; this.err = '인터넷 연결을 확인해 주세요. (기기에 받아둔 곡은 들을 수 있어요)'; this.list = store.get('mTracks', []) || []; }
+    this.index();
+  },
+  // 저장해 둔 목록으로 먼저 보여주기 (새 목록은 load()가 이어서 받아요)
+  cached() { this.list = store.get('mTracks', []) || []; this.index(); return this.list.length > 0; },
+  // 넘버 하나의 음원: 기본 음원 먼저, 그다음 추가 음원(1-1, 느린·빠른 …). kind를 주면 그 종류만
+  of(n, kind) { const o = this.by[n]; return o ? [o.ar, o.mr, ...o.parts].filter(f => f && f.kind !== 'score' && (!kind || f.kind === kind)) : []; },
+  // 이 기기에 제대로 받아둔 음원 id
+  async stored() {
+    const have = new Map();
+    try {
+      const db = await tdb();
+      await new Promise((res, rej) => { const r = db.transaction('tracks').objectStore('tracks').openCursor(); r.onsuccess = () => { const c = r.result; if (!c) return res(); if (c.value.blob) have.set(c.value.id, c.value.blob.size); c.continue(); }; r.onerror = () => rej(r.error); });
+    } catch (e) {}
+    return new Set(this.list.filter(t => have.get(t.id) > 0 && (!t.size || have.get(t.id) === +t.size)).map(t => t.id));
+  },
+  index() {
+    const by = {};
+    // 같은 넘버에 파일이 여럿이면(보드카 두 버전, 칵테일 사랑 느린·빠른 …) 첫 번째가 기본, 나머지는 추가 버튼
+    [...this.list].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko', { numeric: true })).forEach(t => {
+      if (!t.kind) return;
+      const n = t.kind === 'score' ? (trackNum(t.name) || -1) : trackNum(t.name);   // 0 = 곡 이름이 없는 BGM·효과음
+      if (n < 0) return;
+      const o = by[n] || (by[n] = { ar: null, mr: null, score: null, parts: [] });
+      if (n === 0) { by[0].parts.push({ ...t, part: by[0].parts.length + 1, label: shortName(t.name), note: '' }); return; }
+      const start = (t.name.match(/(\d+)\s*초\s*부터/) || [])[1];
+      const f = { ...t, part: 0, label: shortName(t.name), note: start ? `노래는 ${start}초부터 시작해요` : '' };
+      const pt = trackPart(t.name);
+      if (pt) { f.part = pt; f.label = `${n}-${pt}`; o.parts.push(f); }
+      else if (!o[t.kind]) o[t.kind] = f; else { f.part = o.parts.length + 1; o.parts.push(f); }
+    });
+    this.by = by;
+  },
+  urls: new Map(),
+  async blob(t, onProgress, fresh, keep) {
+    // 휴대폰에 저장해 둔 파일: 크기가 맞고 실제로 읽히는지 확인해요 (아이폰에서 저장본이 깨져 안 열리는 경우가 있어요)
+    if (!fresh) try {
+      const c = await tget(t.id);
+      if (c && c.blob) {
+        if (c.blob.size > 0 && (!t.size || c.blob.size === +t.size)) { try { await c.blob.slice(0, 16).arrayBuffer(); return c.blob; } catch (e) {} }
+        tdel(t.id).catch(() => {});
+      }
+    } catch (e) {}
+    else tdel(t.id).catch(() => {});
+    const j = await gasJSON(CLOUD + '?action=trackGet&id=' + encodeURIComponent(t.id), async r => {
+      if (!(r.body && r.body.getReader)) return r.text();
+      let text = ''; const rd = r.body.getReader(), dec = new TextDecoder(); let got = 0;
+      for (;;) { const { done, value } = await rd.read(); if (done) break; got += value.length; text += dec.decode(value, { stream: true }); onProgress && onProgress(Math.min(1, got * 0.75 / (t.size || 1))); }
+      return text + dec.decode();
+    });
+    if (j.error) throw new Error(j.error);
+    const blob = new Blob([unb64(j.data)], { type: j.mime || 'audio/mpeg' });
+    const put = tput({ id: t.id, name: t.name, blob, at: Date.now() });
+    if (keep) await put; else put.catch(() => {});   // keep: 기기에 정말 저장됐는지까지 확인 (모두 받아두기)
+    return blob;
+  },
+  pend: new Map(),
+  url(t, onProgress) {   // 미리 받는 중인 곡을 누르면 두 번 받지 않고 그걸 기다려요
+    if (this.urls.has(t.id)) return Promise.resolve(this.urls.get(t.id));
+    if (!this.pend.has(t.id)) this.pend.set(t.id, (async () => { try { const u = URL.createObjectURL(await this.blob(t, onProgress)); this.urls.set(t.id, u); return u; } finally { this.pend.delete(t.id); } })());
+    return this.pend.get(t.id);
+  }
+};
+
+// ── 동선·대본 정리본: 팀 공유본(☁️)이 더 최신이면 그걸로. 인터넷이 없으면 기기에 받아둔 공유본으로 ──
+const sdb = () => new Promise((res, rej) => { const r = indexedDB.open(SP + 'kb-staging', 1); r.onupgradeneeded = () => r.result.createObjectStore('s'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const sharedGet = async () => { try { const db = await sdb(); return await new Promise(r => { const q = db.transaction('s').objectStore('s').get('shared'); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null); }); } catch (e) { return null; } };
+const sharedPut = async v => { const db = await sdb(); return new Promise((res, rej) => { const t = db.transaction('s', 'readwrite'); t.objectStore('s').put(v, 'shared'); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); };
+async function loadState() {
+  let file = null, shared = null;
+  try { file = stagingState(await (await fetch('staging.html', { cache: 'no-cache' })).text()); } catch (e) {}
+  try {
+    const host = parent !== window ? parent : opener;
+    if (host && host.hubStagingShared) { const t = await host.hubStagingShared(); if (t) shared = JSON.parse(t); }
+  } catch (e) {}
+  if (!shared && CLOUD && navigator.onLine !== false) {
+    try { const j = await (await fetch(CLOUD + '?action=stagingGet')).json(); if (j.state) shared = JSON.parse(j.state); } catch (e) {}
+  }
+  if (!shared) { try { const c = await sharedGet(); if (c && c.text) shared = JSON.parse(c.text); } catch (e) {} }
+  if (shared && (!file || (+shared.lastSavedAt || 0) > (+file.lastSavedAt || 0))) return [shared, '☁️ 팀 공유본'];
+  return [file, '정리본 파일'];
+}
+const code = n => 'M' + (SM.pad ? String(n).padStart(2, '0') : n);
+
+window.HubLib = { CLOUD, NUMS, numOf, code, trackNum, trackPart, shortName, gasJSON, files, loadState, sharedGet, sharedPut };
+})();
