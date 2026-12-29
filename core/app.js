@@ -17,7 +17,7 @@ const S = {
   videos:   { label:'연습영상', sort:'date', desc:true, drive:true, hidden:['src','web','notion'], fields:[['date','날짜','date'],['title','제목','text'],['url','영상 링크 (드라이브·유튜브)','url'],['numbers','관련 넘버 (예: 4, 7 — 악보·음악에 연결돼요)','text'],['marks',`구간 메모 (한 줄에 하나씩, 예: 2:30 ${EX.mark || '등장'})`,'textarea']] },
   staging:  { label:'동선·대본', custom:true, fields:[] },
   practice: { label:'대사 연습', custom:true, fields:[] },
-  cues:     { label:'큐시트', custom:true, hideTab:true, fields:[] },
+  cues:     { label:'큐시트', custom:true, hideTab:true, fields:[['cue','큐대사','text'],['act','할 일','text'],['note','메모','text'],['kind','구분','text'],['track','음원','text'],['type','수정 종류','text'],['title','원래 큐','text']] },
   mycue:    { label:'내 등장 큐', custom:true, hideTab:true, fields:[] },
   offline:  { label:'모두 받아두기', custom:true, hideTab:true, fields:[] },
   report:   { label:'연습 리포트', custom:true, hideTab:true, fields:[] },
@@ -36,10 +36,10 @@ const canEdit = sec => !isArch() || ARCH_OPEN.includes(sec);
 const PRIVATE  = { label:'비공개 정보 (팀원만 보임)', fields:[['door','연습실 비밀번호','text'],['memo','기타 메모','textarea']] };
 const STAGING_V = 3;  // staging.html을 바꿔 올릴 때 숫자를 올려주세요
 const PRACTICE_V = 20;
-const MYCUE_V = 2;   // mycue.html을 바꿔 올릴 때
-const OFFLINE_V = 3; // offline.html을 바꿔 올릴 때
-const CUES_V = 4;    // cuesheet.html을 바꿔 올릴 때 숫자를 올려주세요
-const MUSIC_V = 7;   // music.html을 바꿔 올릴 때 숫자를 올려주세요 // practice.html을 바꿔 올릴 때 숫자를 올려주세요
+const MYCUE_V = 3;   // mycue.html을 바꿔 올릴 때
+const OFFLINE_V = 4; // offline.html을 바꿔 올릴 때
+const CUES_V = 5;    // cuesheet.html을 바꿔 올릴 때 숫자를 올려주세요
+const MUSIC_V = 8;   // music.html을 바꿔 올릴 때 숫자를 올려주세요 // practice.html을 바꿔 올릴 때 숫자를 올려주세요
 const TABS = [['home','홈'], ...Object.entries(S).filter(([k,v]) => !v.hideTab).map(([k,v]) => [k, v.label])];
 
 let items = [], authed = true, pw = '';

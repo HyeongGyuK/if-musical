@@ -59,12 +59,12 @@ h1{font-size:19px;margin:0 0 4px}
 <script src="show.js"></script>
 <script src="config.js"></script>
 <script src="scriptlib.js"></script>
-<script src="hublib.js?v=2"></script>
+<script src="hublib.js?v=3"></script>
 <script>
 {
 'use strict';
 const SHOW = window.SHOW || {}, SP = SHOW.store || '';
-const { files, gasJSON, sharedGet, sharedPut, CLOUD, NUMS } = HubLib;
+const { files, gasJSON, sharedGet, sharedPut, cueEdits, CLOUD, NUMS } = HubLib;
 const el = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mb = n => n >= 1048576 ? (n / 1048576).toFixed(n > 104857600 ? 0 : 1) + 'MB' : Math.ceil(n / 1024) + 'KB';
@@ -107,9 +107,10 @@ async function fresh() {
   if (!pages) return;
   if (navigator.onLine === false) { unsure = true; return; }
   try {
-    const [list, j, old] = await Promise.all([pageList(), gasJSON(CLOUD + '?action=stagingMeta'), sharedGet()]), m = j.meta;
+    const [list, j, old, ce] = await Promise.all([pageList(), gasJSON(CLOUD + '?action=stagingMeta'), sharedGet(), cueEdits.fetch()]), m = j.meta;
     if (JSON.stringify(list) !== JSON.stringify(store.get('pages', []))) news.push('허브 화면이 새 버전으로 바뀌었어요');
     if (m && !(old && old.text && old.savedAt === m.savedAt)) news.push(`동선·대본: ${m.who || '팀원'}님이 ${new Date(m.savedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}에 새로 올렸어요${m.note ? ` (${m.note})` : ''}`);
+    if (ce && JSON.stringify(ce) !== JSON.stringify(cueEdits.cached())) news.push('큐시트: 새로 고친 큐가 있어요');
   } catch (e) { unsure = true; }
 }
 function draw() {
@@ -154,6 +155,7 @@ el('go').onclick = async () => {
     const m = (await gasJSON(CLOUD + '?action=stagingMeta')).meta, old = await sharedGet();
     if (m && !(old && old.savedAt === m.savedAt && old.text)) { const j = await gasJSON(CLOUD + '?action=stagingGet'); if (!j.state) throw new Error('state'); await sharedPut({ savedAt: m.savedAt, text: j.state }); }
   } catch (e) { bad.push('정리본 팀 공유본'); }
+  try { const ce = await cueEdits.fetch(); if (ce) cueEdits.keep(ce); } catch (e) { bad.push('큐시트에서 고친 내용'); }
   // 3) 음원 (한 곡씩. 구글이 한꺼번에 여러 개를 싫어해요)
   await files.load(true);
   if (files.ok === false) bad.push('음원 목록');

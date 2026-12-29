@@ -31,6 +31,26 @@ async function gasJSON(url, readText) {
   }
   throw last || new Error('연결 문제');
 }
+// 저장 요청. 같은 줄을 다시 보내도 겹치지 않게 id를 정해서 보내는 곳에서만 써요
+async function gasPost(body) {
+  if (navigator.onLine === false) throw new Error('인터넷이 연결되어 있지 않아서 저장할 수 없어요');
+  let last;
+  for (let n = 0; n < 4; n++) {
+    if (n) await new Promise(r => setTimeout(r, 1200 * 2 ** (n - 1) + Math.random() * 1000));
+    let j; try { j = JSON.parse(await (await fetch(CLOUD, { method: 'POST', body: JSON.stringify(body) })).text()); } catch (e) { last = new Error('저장하지 못했어요. 인터넷을 확인해 주세요.'); continue; }
+    if (j.error && j.retry) { last = new Error(j.error); continue; }
+    if (j.error) throw new Error(j.error);
+    return j;
+  }
+  throw last;
+}
+// 큐시트에서 고친 내용 (시트 "큐시트수정" 탭). 받을 때마다 기기에도 저장해서 인터넷이 없어도 보여요
+const cueEdits = {
+  cached() { try { return JSON.parse(localStorage.getItem(SP + 'cue-edits')) || []; } catch (e) { return []; } },
+  // null = Apps Script가 아직 예전 버전 (고치기 기능 없음)
+  async fetch() { const j = await gasJSON(CLOUD + '?action=cues'); return Array.isArray(j.cues) ? j.cues : null; },
+  keep(list) { localStorage.setItem(SP + 'cue-edits', JSON.stringify(list)); }
+};
 // ── 기기 저장소 (대사 연습과 같은 저장소를 같이 써요: 한 번 받은 음원은 양쪽에서 바로 나와요) ──
 function idbOpen(name, stores) {
   return new Promise((res, rej) => {
@@ -152,5 +172,5 @@ async function loadState() {
 }
 const code = n => 'M' + (SM.pad ? String(n).padStart(2, '0') : n);
 
-window.HubLib = { CLOUD, NUMS, numOf, code, trackNum, trackPart, shortName, gasJSON, files, loadState, sharedGet, sharedPut };
+window.HubLib = { CLOUD, NUMS, numOf, code, trackNum, trackPart, shortName, gasJSON, files, loadState, sharedGet, sharedPut, gasPost, cueEdits };
 })();

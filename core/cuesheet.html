@@ -37,7 +37,7 @@ h1{font-size:20px;margin:0}h1 small{display:block;font-size:12.5px;color:var(--s
 /* 진행 모드 */
 .run{position:fixed;inset:0;background:#111;color:#eee;display:none;flex-direction:column;z-index:10}
 .run.on{display:flex}
-.run .top{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;font-size:13px;color:#aaa}
+.run .top{display:flex;gap:7px;justify-content:space-between;align-items:center;padding:10px 14px;font-size:13px;color:#aaa}
 .run .top button{background:#333;color:#eee;border:0;border-radius:10px;padding:6px 12px}
 .run .now{flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 18px;gap:12px}
 .run .lbl{font-size:12px;color:#888;letter-spacing:.05em}
@@ -47,6 +47,21 @@ h1{font-size:20px;margin:0}h1 small{display:block;font-size:12.5px;color:var(--s
 .run .ctl{display:grid;grid-template-columns:1fr 2fr;gap:10px;padding:12px 14px calc(14px + env(safe-area-inset-bottom))}
 .run .ctl button{border:0;border-radius:16px;padding:18px;font-size:18px;font-weight:800}
 .run .ctl .p{background:#333;color:#eee}.run .ctl .n{background:#ffd43b;color:#111}
+/* 고치기 */
+.row .note{margin-top:4px;font-size:13.5px;color:#b3440c;font-weight:600;white-space:pre-wrap}
+.tag{font-size:11.5px;color:var(--sub);font-weight:400;margin-left:6px;white-space:nowrap}
+.row .ed{grid-column:2;display:none}.editing .row .ed{display:block}
+.mini{border:1px solid var(--line);background:#fff;border-radius:9px;padding:4px 10px;font-size:13px;cursor:pointer}
+.ins{display:none;width:100%;border:1px dashed #c9c9cf;background:none;border-radius:10px;padding:5px;margin:0 0 6px;font-size:12.5px;color:var(--sub);cursor:pointer}.editing .ins{display:block}
+.hid{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--sub);padding:6px 2px}.hid span{flex:1}
+.btn[aria-pressed="true"]{background:#fff3bf;border-color:#f0d264;font-weight:700}
+dialog{border:0;border-radius:18px;padding:18px;width:min(460px,calc(100vw - 20px));color:var(--ink);overflow-y:auto}dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog h2{font-size:17px;margin:0 0 4px}dialog label{display:block;font-size:13px;color:var(--sub);margin-top:11px}
+dialog input,dialog textarea,dialog select{display:block;width:100%;margin-top:4px;border:1px solid var(--line);border-radius:11px;padding:9px 11px;font-size:16px;background:#fff;color:var(--ink);font-family:inherit}
+dialog textarea{min-height:60px;resize:vertical}dialog .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}dialog .acts i{flex:1}
+.derr{color:#c92a2a;font-size:13px;margin:10px 0 0}
+.run .rnote{font-size:17px;font-weight:700;color:#ffa94d;white-space:pre-wrap;line-height:1.4}
+.run .top .ch{background:#ffd43b;color:#111;font-weight:700}
 /* 받아둔 상태 */
 .rdy{flex:1;text-align:center;font-size:12.5px;color:#8ce99a}.rdy.no{color:#ffa94d}#ready.no{color:#c2410c;font-weight:700}#ready a{color:inherit}
 /* MR 재생 */
@@ -67,7 +82,7 @@ h1{font-size:20px;margin:0}h1 small{display:block;font-size:12.5px;color:var(--s
 .run .now{overflow-y:auto;justify-content:flex-start;padding-top:8px;padding-bottom:8px}.run .now>:first-child{margin-top:auto}.run .now>:last-child{margin-bottom:auto}
 @media (max-height:640px){.run .big{font-size:21px}.run .q{font-size:16px}.run .ctl button{padding:13px}.pl .go,.pl .sm{padding:11px}}
 @media print{
-  .dock{display:none!important}
+  .dock,.ins,.row .ed{display:none!important}
   body{background:#fff;padding:0;font-size:11pt}.bar,.noprint,.run{display:none!important}
   .row{break-inside:avoid;border-radius:0;border:0;border-bottom:1px solid #ccc;border-left:4px solid #999;margin:0;padding:4px 8px}
   .row.cur{outline:0}.row.done{opacity:1}
@@ -82,20 +97,22 @@ h1{font-size:20px;margin:0}h1 small{display:block;font-size:12.5px;color:var(--s
     <div class="seg" id="kinds"><button data-k="" aria-pressed="true">전체</button><button data-k="song">🎵 노래</button><button data-k="sound">🔊 음향</button><button data-k="light">💡 조명</button></div>
     <input class="search" id="q" type="search" placeholder="찾기 (대사, 넘버, 장면)">
     <button class="btn dark" id="runBtn">▶ 진행 모드</button>
+    <button class="btn" id="editBtn" aria-pressed="false">✏️ 고치기</button>
     <button class="btn" id="printBtn">🖨 인쇄</button>
   </div>
-  <p class="stat noprint">동선·대본 정리본에서 자동으로 만든 목록이에요. <b>🎯 표시</b>는 정해진 큐대사, 나머지 큐는 바로 앞 대사를 보여줘요. <b>▶ 진행 모드</b>에서는 그 큐의 MR을 바로 틀 수 있어요 (PC: 스페이스 = 다음 큐, P = 재생·일시정지). 정리본이 바뀌면 이 목록도 같이 바뀌어요.</p>
+  <p class="stat noprint">동선·대본 정리본에서 자동으로 만든 목록이에요. 바꿀 게 있으면 <b>✏️ 고치기</b>를 누르세요 (대본은 바뀌지 않아요). <b>🎯 표시</b>는 정해진 큐대사, 나머지 큐는 바로 앞 대사를 보여줘요. <b>▶ 진행 모드</b>에서는 그 큐의 MR을 바로 틀 수 있어요 (PC: 스페이스 = 다음 큐, P = 재생·일시정지). 정리본이 바뀌면 이 목록도 같이 바뀌어요.</p>
   <p class="stat noprint" id="ready"></p>
+  <p class="stat noprint" id="edInfo"></p>
   <div id="etc"></div>
   <div id="list"><div class="empty">불러오는 중…</div></div>
 </div>
 <div class="dock hidden" id="dock"><span id="dockT"></span><button id="dockStop">⏹ 정지</button></div>
 <div class="run" id="run">
-  <div class="top"><span id="rPos"></span><span id="rReady" class="rdy"></span><button id="rClose">닫기 ✕</button></div>
+  <div class="top"><span id="rPos"></span><span id="rReady" class="rdy"></span><button id="rNew" class="ch hidden">🔄 큐가 바뀌었어요</button><button id="rEdit" aria-label="이 큐 고치기">✏️</button><button id="rClose">닫기 ✕</button></div>
   <div class="now">
     <div class="lbl" id="rScene"></div>
     <div><div class="lbl">큐</div><div class="q" id="rCue"></div></div>
-    <div><div class="lbl">할 일</div><div class="big" id="rAct"></div></div>
+    <div><div class="lbl">할 일</div><div class="big" id="rAct"></div><div class="rnote" id="rNote"></div></div>
     <div class="pl" id="pl">
       <div class="chips" id="plChips"></div>
       <div class="line"><button class="go" id="plGo">▶ 재생</button><button class="sm" id="plFade">🔉 서서히 끄기</button><button class="sm" id="plStop">⏹ 정지</button></div>
@@ -107,10 +124,11 @@ h1{font-size:20px;margin:0}h1 small{display:block;font-size:12.5px;color:var(--s
   </div>
   <div class="ctl"><button class="p" id="rPrev">◀ 이전</button><button class="n" id="rNextBtn">다음 ▶</button></div>
 </div>
+<dialog id="dlg"><form id="form" method="dialog"></form></dialog>
 <script src="show.js"></script>
 <script src="config.js"></script>
 <script src="scriptlib.js"></script>
-<script src="hublib.js?v=2"></script>
+<script src="hublib.js?v=3"></script>
 <script>
 {
 'use strict';
@@ -130,7 +148,7 @@ const SOUND = /음악|BGM|효과음|(?:음악|파도|갈매기|알람|효과|띵
 const code = HubLib.code;
 const norm = s => String(s || '').replace(/[^0-9a-zA-Z가-힣]/g, '');
 
-const { files, loadState } = HubLib;   // 정리본·음원 읽기는 hublib.js
+const { files, loadState, cueEdits, gasPost } = HubLib;   // 정리본·음원 읽기는 hublib.js
 
 function build(lines) {
   const segs = songSegments(lines), segAt = new Map(segs.map(s => [s.start, s]));
@@ -164,22 +182,73 @@ function build(lines) {
   return { rows, etcLeft: ETC.filter((e, k) => !etcFound.has(k)) };
 }
 
+// ── 큐시트에서 고친 내용 얹기 ──
+// 대본에서 만든 큐마다 이름표(key)를 붙이고, 시트 "큐시트수정" 탭의 수정·숨김·추가를 그 이름표로 찾아 얹어요. 대본은 그대로예요.
+let BASE = null, EDITS = [], HIDDEN = [], LOST = [], CAN = null, WAITING = null;
+function keyed(rows) {
+  const seen = {};
+  return rows.map(r => {
+    const t = r.num ? `song|${r.num}` : r.etc != null ? `etc|${norm(ETC[r.etc][3] || ETC[r.etc][2])}` : `act|${norm(r.scene)}|${norm(r.act).slice(0, 80)}`;
+    seen[t] = (seen[t] || 0) + 1; return { ...r, key: `${t}|${seen[t]}`, base: r.act };
+  });
+}
+// 장면 이름만 바뀌었으면 같은 글의 큐를 찾아 줘요 (딱 하나일 때만)
+function finder(rows) {
+  const by = new Map(rows.map(r => [r.key, r])), txt = k => { const p = String(k).split('|'); return p[0] === 'act' ? p[2] : null; };
+  return k => { if (by.has(k)) return by.get(k); const t = txt(k); if (!t) return null; const m = rows.filter(r => txt(r.key) === t); return m.length === 1 ? m[0] : null; };
+}
+const KINDS = { light: '조명', sound: '음향', 'light sound': '조명·음향', song: '노래' };
+const kindOf = label => Object.keys(KINDS).find(k => KINDS[k] === label);
+function apply(rows, edits) {
+  const find = finder(rows), over = new Map(), add = new Map(), out = []; HIDDEN = []; LOST = [];
+  const mk = e => ({ scene: e.data.scene || '', kind: kindOf(e.data.kind) || 'light', act: e.data.act || '', base: e.id, cueEdit: e.data.cue || '', note: e.data.note || '', track: e.data.track || '', key: e.id, edit: e, isNew: true });
+  const late = [];
+  edits.forEach(e => {
+    const d = e.data;
+    if (d.type === '추가') {
+      const a = d.after ? find(d.after) : null;
+      if (d.after && !a) late.push(e); else { const k = a ? a.key : ''; if (!add.has(k)) add.set(k, []); add.get(k).push(e); }
+      return;
+    }
+    const r = find(d.key); if (!r) return LOST.push(e);
+    const old = over.get(r.key); if (!old || (+d.at || 0) >= (+old.data.at || 0)) over.set(r.key, e);
+  });
+  const put = k => (add.get(k) || []).sort((a, b) => (+a.data.ord || 0) - (+b.data.ord || 0) || (a.id < b.id ? -1 : 1)).forEach(e => out.push({ ...mk(e), scene: k ? rows.find(r => r.key === k).scene : (rows[0] || {}).scene || e.data.scene, after: k }));
+  put('');
+  rows.forEach(r => {
+    const e = over.get(r.key), d = e && e.data;
+    const x = !d ? r : { ...r, edit: e, act: d.act || r.act, sub: d.act ? '' : r.sub, cueEdit: d.cue || '', note: d.note || '', track: d.track || '', kind: kindOf(d.kind) || r.kind };
+    if (d && d.type === '숨김') HIDDEN.push(x); else out.push(x);
+    put(r.key);
+  });
+  // 앞 큐가 대본에서 없어진 새 큐: 그 장면 맨 뒤에 두고 자리를 확인해 달라고 표시
+  late.forEach(e => { const x = { ...mk(e), after: e.data.after, moved: true }; let i = out.length; for (let j = out.length - 1; j >= 0; j--) if (out[j].scene === x.scene) { i = j + 1; break; } out.splice(i, 0, x); });
+  out.forEach((r, k) => { r.no = k + 1; });
+  return out;
+}
+function rebuild(edits) {   // 큐가 늘거나 줄어도 보고 있던 큐에 그대로 있어요
+  const at = ALL[cur - 1] ? ALL[cur - 1].key : store.get('posKey', '');
+  EDITS = edits; ALL = apply(BASE, EDITS);
+  const i = at ? ALL.findIndex(r => r.key === at) : -1; cur = i >= 0 ? i + 1 : Math.min(cur, ALL.length);
+  head(); render(); runRender();
+}
 let ALL = [], kind = '', q = '', cur = store.get('pos', 0);
-const view = () => ALL.filter(r => (!kind || r.kind.includes(kind)) && (!q || norm([r.scene, r.act, r.sub, ...(r.set || []).map(x => x.text), r.prev && r.prev.text].join(' ')).includes(norm(q))));
-const cueText = r => r.set ? r.set.map(x => `${x.by ? x.by + ': ' : ''}“${x.text}”`).join(' / ') : (r.prev ? `${r.prev.by}: “${r.prev.text.length > 46 ? '…' + r.prev.text.slice(-46) : r.prev.text}”` : '장면 시작');
+const view = () => ALL.filter(r => (!kind || r.kind.includes(kind)) && (!q || norm([r.scene, r.act, r.note, r.cueEdit, r.sub, ...(r.set || []).map(x => x.text), r.prev && r.prev.text].join(' ')).includes(norm(q))));
+const cueText = r => r.cueEdit ? r.cueEdit : r.set ? r.set.map(x => `${x.by ? x.by + ': ' : ''}“${x.text}”`).join(' / ') : (r.prev ? `${r.prev.by}: “${r.prev.text.length > 46 ? '…' + r.prev.text.slice(-46) : r.prev.text}”` : '장면 시작');
 const kindLabel = k => k.includes('song') ? '노래' : k === 'light' ? '조명' : k === 'sound' ? '음향' : '조명·음향';
 function render() {
   const list = view(); let scene = '';
-  el('list').innerHTML = list.map(r => {
+  const top = !kind && !q && ALL.length ? '<button class="ins" data-ins="">＋ 맨 앞에 새 큐</button>' : '';
+  el('list').innerHTML = top + list.map(r => {
     const h = r.scene !== scene ? `<div class="scene">${esc(scene = r.scene)}</div>` : '';
-    const cue = r.set ? `<span class="set">🎯 ${esc(cueText(r))}</span>` : `큐 · ${r.prev ? `<b>${esc(r.prev.by)}</b> “${esc(r.prev.text.length > 46 ? '…' + r.prev.text.slice(-46) : r.prev.text)}”` : '장면 시작'}`;
-    return h + `<div class="row ${r.kind.split(' ')[0]}${r.no === cur ? ' cur' : ''}${r.no < cur ? ' done' : ''}" data-no="${r.no}">
+    const cue = r.cueEdit || r.set ? `<span class="set">🎯 ${esc(cueText(r))}</span>` : `큐 · ${r.prev ? `<b>${esc(r.prev.by)}</b> “${esc(r.prev.text.length > 46 ? '…' + r.prev.text.slice(-46) : r.prev.text)}”` : '장면 시작'}`;
+    return h + `<div class="row ${r.kind.split(' ')[0]}${r.no === cur ? ' cur' : ''}${r.no < cur ? ' done' : ''}" data-key="${esc(r.key)}" data-no="${r.no}">
       <div class="no">${r.no}</div><div><div class="cue">${cue}</div>
-      <div class="act"><span class="k ${r.kind.split(' ')[0]}">${kindLabel(r.kind)}</span>${esc(r.act)}${r.sub && r.kind === 'song' && !norm(r.sub).startsWith(norm(songTitle(+r.act.match(/\d+/)[0]).split(' · ')[0])) ? ` <span class="stat">${esc(r.sub)}</span>` : ''}</div></div></div>`;
+      <div class="act"><span class="k ${r.kind.split(' ')[0]}">${kindLabel(r.kind)}</span>${esc(r.act)}${r.sub && r.kind === 'song' && !norm(r.sub).startsWith(norm(songTitle(+r.act.match(/\d+/)[0]).split(' · ')[0])) ? ` <span class="stat">${esc(r.sub)}</span>` : ''}${r.edit ? `<span class="tag">${r.isNew ? '➕ 추가' : '✏️ 고침'}${r.edit.data.who ? ' · ' + esc(r.edit.data.who) : ''}${r.moved ? ' · ⚠️ 위치 확인' : ''}</span>` : ''}</div>${r.note ? `<div class="note">📝 ${esc(r.note)}</div>` : ''}</div><div class="ed"><button class="mini" data-ed="${esc(r.key)}">✏️ 이 큐 고치기</button></div></div><button class="ins" data-ins="${esc(r.key)}">＋ 여기에 새 큐</button>`;
   }).join('') || '<div class="empty">찾는 큐가 없어요.</div>';
 }
 function setCur(n, scroll) {
-  cur = Math.max(1, Math.min(ALL.length, n)); store.set('pos', cur); render(); runRender();
+  cur = Math.max(1, Math.min(ALL.length, n)); store.set('pos', cur); store.set('posKey', ALL[cur - 1] ? ALL[cur - 1].key : ''); render(); runRender();
   if (scroll) { const r = document.querySelector(`.row[data-no="${cur}"]`); if (r) r.scrollIntoView({ block: 'center' }); }
 }
 // 진행 모드: 어두운 화면에 지금 큐 크게 + 다음 큐 미리보기
@@ -192,8 +261,9 @@ function runRender() {
   el('rScene').textContent = r.scene;
   el('rCue').textContent = cueText(r);
   el('rAct').textContent = `${kindLabel(r.kind)} · ${r.act}`;
+  el('rNote').textContent = r.note ? `📝 ${r.note}` : '';
   plCue(r, n);
-  el('rNext').textContent = n ? `다음 → ${kindLabel(n.kind)} · ${n.act}` : '마지막 큐예요';
+  el('rNext').textContent = n ? `다음 → ${kindLabel(n.kind)} · ${n.act}${n.note ? ` (📝 ${n.note})` : ''}` : '마지막 큐예요';
 }
 // ── 진행 모드에서 MR 바로 재생 ──
 // 저절로 나오지 않아요. ▶를 눌러야 나오고, "다음 ▶"으로 큐를 넘겨도 음악은 계속 나와요 (노래 중에 조명 큐가 있으니까)
@@ -205,11 +275,14 @@ const etcIdx = f => ETC.findIndex(e => e[0].test(String(f.name).normalize('NFC')
 const fname = f => `${f.kind === 'ar' ? 'AR' : 'MR'}${f.label ? ' · ' + f.label : ''}`;
 function filesFor(r) {   // 이 큐에서 쓸 음원: MR 먼저, AR은 뒤에
   if (!r) return [];
+  const t = r.track && allFiles().find(f => trackKey(f) === r.track);   // 팀이 이 큐에 정해 둔 음원
+  if (t) return [t, ...filesFor({ ...r, track: '' }).filter(f => f.id !== t.id)];
   if (r.num) return [...files.of(r.num, 'mr'), ...files.of(r.num, 'ar')];
   if (r.etc != null) return files.of(0).filter(f => etcIdx(f) === r.etc);
   return [];
 }
-const rowKey = r => `${r.scene}|${r.act}`;
+const trackKey = f => f.kind + '|' + String(f.name).normalize('NFC').replace(/\.\w+$/, '');
+const rowKey = r => `${r.scene}|${r.base || r.act}${r.track ? '|' + r.track : ''}`;
 function pickFor(r) { const L = filesFor(r), id = (store.get('pick', {}) || {})[rowKey(r)]; return (id && files.list.find(f => f.id === id) && allFiles().find(f => f.id === id)) || L[0] || null; }
 const allFiles = () => [...HubLib.NUMS.flatMap(x => files.of(x.n).map(f => ({ ...f, num: x.n }))), ...files.of(0).map(f => ({ ...f, num: 0 }))];
 function plCue(r, n) {
@@ -293,24 +366,117 @@ el('runBtn').onclick = async () => { if (!cur) cur = 1; fullFrame(true); el('run
 el('rClose').onclick = () => { fullFrame(false); el('run').classList.remove('on'); try { wake && wake.release(); } catch (e) {} setCur(cur, true); plUI(); };
 el('rNextBtn').onclick = () => setCur(cur + 1);
 el('rPrev').onclick = () => setCur(cur - 1);
-document.addEventListener('keydown', e => { if (!el('run').classList.contains('on') || e.target.tagName === 'SELECT') return; if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); setCur(cur + 1); } if (e.code === 'KeyP') { e.preventDefault(); if (!el('plGo').disabled) plPlay(); } if (e.key === 'ArrowLeft') setCur(cur - 1); if (e.key === 'Escape') el('rClose').click(); });
-el('list').onclick = e => { const r = e.target.closest('.row'); if (r) setCur(+r.dataset.no); };
+document.addEventListener('keydown', e => { if (!el('run').classList.contains('on') || el('dlg').open || e.target.tagName === 'SELECT') return; if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); setCur(cur + 1); } if (e.code === 'KeyP') { e.preventDefault(); if (!el('plGo').disabled) plPlay(); } if (e.key === 'ArrowLeft') setCur(cur - 1); if (e.key === 'Escape') el('rClose').click(); });
+el('list').onclick = e => { const ed = e.target.closest('[data-ed]'), ins = e.target.closest('[data-ins]'); if (ed) return editCue(ALL.find(x => x.key === ed.dataset.ed)); if (ins) return newCue(ins.dataset.ins); const r = e.target.closest('.row'); if (r) setCur(+r.dataset.no); };
 el('kinds').onclick = e => { const b = e.target.closest('button'); if (!b) return; kind = b.dataset.k; el('kinds').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); render(); };
 el('q').oninput = () => { q = el('q').value.trim(); render(); };
 el('printBtn').onclick = () => window.print();
+
+// ── ✏️ 고치기 ──
+function head() {
+  const d = HEAD.at ? new Date(+HEAD.at) : null, n = EDITS.filter(e => e.data.type !== '숨김').length - LOST.filter(e => e.data.type !== '숨김').length;
+  el('src').textContent = `${HEAD.title || '동선·대본'} · ${HEAD.from}${d ? ` · ${d.getMonth() + 1}/${d.getDate()} 저장` : ''} · 큐 ${ALL.length}개 (노래 ${ALL.filter(r => r.kind === 'song').length})${n ? ` · 고친 큐 ${n}개` : ''}`;
+  const on = document.body.classList.contains('editing'), lost = LOST.filter(e => e.data.type !== '숨김');
+  el('edInfo').innerHTML = (lost.length ? `<div class="box">⚠️ <b>대본이 바뀌어서 붙을 자리를 잃은 수정 ${lost.length}개</b> — 맞는 큐에 다시 적고 지워 주세요.${lost.map(e => `<div class="hid"><span>${esc(e.data.scene)} · ${esc(e.data.title)} → ${esc([e.data.cue && `큐 “${e.data.cue}”`, e.data.act, e.data.note && '📝 ' + e.data.note].filter(Boolean).join(' · '))}</span><button class="mini" data-lost="${esc(e.id)}">지우기</button></div>`).join('')}</div>` : '') +
+    (HIDDEN.length ? (on ? `<div class="box"><b>숨긴 큐 ${HIDDEN.length}개</b>${HIDDEN.map(r => `<div class="hid"><span>${esc(r.scene)} · ${esc(r.act)}</span><button class="mini" data-show="${esc(r.key)}">다시 보이기</button></div>`).join('')}</div>` : `숨긴 큐 ${HIDDEN.length}개 (✏️ 고치기에서 볼 수 있어요)`) : '');
+}
+let HEAD = {};
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+async function pull() {   // 팀이 고친 내용 받기
+  const list = await cueEdits.fetch(); CAN = list !== null;
+  if (list) { try { cueEdits.keep(list); } catch (e) {} }
+  return list;
+}
+function take(list) {   // 진행 모드에서는 저절로 바꾸지 않고, 눌러야 바뀌어요
+  if (!list || !BASE || el('dlg').open || same(list, EDITS)) return;
+  if (el('run').classList.contains('on')) { WAITING = list; el('rNew').classList.remove('hidden'); } else rebuild(list);
+}
+const refresh = () => { if (!document.hidden && navigator.onLine !== false && BASE) pull().then(take).catch(() => {}); };
+setInterval(refresh, 60000); document.addEventListener('visibilitychange', refresh);
+el('rNew').onclick = () => { el('rNew').classList.add('hidden'); if (WAITING) rebuild(WAITING); WAITING = null; };
+el('editBtn').onclick = () => { const on = document.body.classList.toggle('editing'); el('editBtn').setAttribute('aria-pressed', on); el('editBtn').textContent = on ? '✅ 고치기 끝' : '✏️ 고치기'; head(); };
+el('rEdit').onclick = () => { if (ALL[cur - 1]) editCue(ALL[cur - 1]); };
+const cueRaw = r => r.set ? r.set.map(x => `${x.by ? x.by + ': ' : ''}${x.text}`).join(' / ') : r.prev ? `${r.prev.by}: ${r.prev.text}` : '';
+// 같은 큐는 누가 고쳐도 시트에서 같은 줄을 써요 (이름표로 만든 번호)
+const idOf = key => { let a = 0xdeadbeef, b = 0x41c6ce57; for (const ch of key) { const c = ch.codePointAt(0); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return 'cues:e' + (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0'); };
+const myName = () => { try { return JSON.parse(localStorage.getItem(SP + 'lp-myName')) || store.get('who', '') || ''; } catch (e) { return store.get('who', '') || ''; } };
+async function writable() {
+  if (navigator.onLine === false) { alert('인터넷이 없어서 고칠 수 없어요.'); return false; }
+  if (CAN === null) try { take(await pull()); } catch (e) { alert('팀 시트에 연결하지 못했어요. 잠시 후 다시 해 주세요.'); return false; }
+  if (!CAN) alert('큐시트 고치기를 쓰려면 Apps Script를 한 번 업데이트해야 해요.\n허브 홈의 ⚙️ 안내를 따라 주세요.');
+  return CAN;
+}
+function openDlg(html) {
+  el('form').innerHTML = html; const d = el('dlg'); d.style.cssText = ''; d.showModal();
+  try {   // 허브 안에서는 화면에 보이는 자리에 떠요
+    const f = window.frameElement;
+    if (f && !el('run').classList.contains('on')) { const r = f.getBoundingClientRect(), t = Math.max(0, -r.top), b = Math.min(r.height, parent.innerHeight - r.top); if (b - t > 260) d.style.cssText = `margin-top:${t + 8}px;margin-bottom:0;max-height:${b - t - 16}px`; }
+  } catch (e) {}
+}
+const busyDlg = on => el('form').querySelectorAll('button').forEach(b => { b.disabled = on; });
+async function editCue(r) { if (r && await writable()) { const x = ALL.find(y => y.key === r.key); if (x) cueForm(x); } }
+async function newCue(prevKey) {
+  if (!await writable()) return;
+  const p = ALL.find(x => x.key === prevKey), after = !p ? '' : p.isNew ? p.after || '' : p.key;
+  const sib = ALL.filter(x => x.isNew && (x.after || '') === after).map(x => +x.edit.data.ord || 0).sort((a, b) => a - b), mine = p && p.isNew ? +p.edit.data.ord || 0 : null;
+  const next = mine === null ? sib[0] : sib.find(o => o > mine);
+  const ord = mine === null ? (next === undefined ? 0 : next - 1) : next === undefined ? mine + 1 : (mine + next) / 2;
+  cueForm({ isNew: true, fresh: true, key: 'cues:n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), scene: p ? p.scene : (ALL[0] || {}).scene || '', kind: 'light', act: '', cueEdit: '', note: '', track: '', after, ord });
+}
+function cueForm(r) {
+  const o = r.isNew ? null : BASE.find(x => x.key === r.key), d0 = r.edit ? r.edit.data : null; let seen = d0 ? String(d0.at || '') : '';
+  const T = allFiles(), id = r.isNew ? r.key : (r.edit ? r.edit.id : idOf(r.key));
+  openDlg(`<h2>${r.fresh ? '➕ 새 큐' : '✏️ 큐 고치기'}</h2><div class="stat">${esc(r.scene)}</div>
+    <label>구분<select name="kind">${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${k === r.kind ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label>큐 (언제)<input name="cue" value="${esc(r.cueEdit || (o ? cueRaw(o) : ''))}" placeholder="예: 연수: 늦었어! / 노래 끝나고 2초 뒤"></label>
+    <label>할 일<textarea name="act" placeholder="예: 암전, 하수 핀 조명">${esc(r.act)}</textarea></label>
+    <label>메모<textarea name="note" placeholder="예: 3초에 걸쳐 천천히">${esc(r.note || '')}</textarea></label>
+    <label>이 큐에서 틀 음원 (팀 전체에 적용)<select name="track"><option value="">${r.num || r.etc != null ? '원래대로' : '없음'}</option>${r.track && !T.some(f => trackKey(f) === r.track) ? `<option value="${esc(r.track)}" selected>⚠️ 드라이브에 없음: ${esc(r.track.split('|')[1])}</option>` : ''}${T.map(f => `<option value="${esc(trackKey(f))}" ${trackKey(f) === r.track ? 'selected' : ''}>${esc(trackName(f))}</option>`).join('')}</select></label>
+    <label>고치는 사람<input name="who" value="${esc(myName())}"></label><p class="derr" id="derr"></p>
+    <div class="acts">${r.fresh ? '' : r.isNew ? '<button type="button" class="btn" data-do="del">🗑 지우기</button>' : `<button type="button" class="btn" data-do="hide">🙈 숨기기</button>${r.edit ? '<button type="button" class="btn" data-do="reset">↩︎ 원래대로</button>' : ''}`}<i></i><button type="button" class="btn" data-do="close">취소</button><button type="button" class="btn dark" data-do="save">저장</button></div>`);
+  const go = async (what) => {
+    const F = new FormData(el('form')), v = k => String(F.get(k) || '').trim(), who = v('who'); el('derr').textContent = '';
+    const D = { type: r.isNew ? '추가' : '수정', scene: r.scene, title: r.isNew ? v('act') : o.act, cue: v('cue'), act: v('act'), note: v('note'), kind: KINDS[v('kind')], track: v('track'), who, at: String(Date.now()) };
+    if (r.isNew) { D.after = r.fresh ? r.after : d0.after || ''; D.ord = String(r.fresh ? r.ord : d0.ord || 0); if (!D.act && what === 'save') { el('derr').textContent = '할 일을 적어 주세요.'; return; } }
+    else { D.key = r.key; if (D.cue === cueRaw(o)) D.cue = ''; if (D.act === o.act) D.act = ''; if (D.kind === KINDS[o.kind]) D.kind = ''; if (what === 'hide') D.type = '숨김'; if (what === 'save' && !D.cue && !D.act && !D.note && !D.kind && !D.track) what = r.edit ? 'reset' : 'none'; }
+    if (what === 'none') return el('dlg').close();
+    busyDlg(true);
+    try {
+      const now = await pull(), hit = (now || []).find(e => e.id === id), at = hit ? String(hit.data.at || '') : '';
+      if (at !== seen) { seen = at; throw new Error(hit ? `방금 ${hit.data.who || '다른 팀원'}님이 이 큐를 먼저 고쳤어요: “${[hit.data.type === '숨김' && '숨김', hit.data.cue, hit.data.act, hit.data.note].filter(Boolean).join(' · ')}”. 그래도 내 내용으로 바꾸려면 한 번 더 누르세요.` : '방금 다른 팀원이 이 수정을 지웠어요. 그래도 저장하려면 한 번 더 누르세요.'); }
+      if (who) store.set('who', who);
+      await send(what === 'del' || what === 'reset' ? { action: 'delete', id } : { action: 'save', id, data: D }, who);
+      el('dlg').close();
+    } catch (e) { el('derr').textContent = e.message; } finally { busyDlg(false); }
+  };
+  el('form').onsubmit = e => { e.preventDefault(); if (!el('form').querySelector('[data-do=save]').disabled) go('save'); };
+  el('form').onclick = e => { const b = e.target.closest('[data-do]'); if (!b) return; if (b.dataset.do === 'close') el('dlg').close(); else go(b.dataset.do); };
+}
+async function send(req, who) {   // 저장하고 바로 최신 목록으로
+  try { await gasPost({ section: 'cues', who: who || myName(), ...req }); } catch (e) { if (!(req.action === 'delete' && /이미 지워졌/.test(e.message))) throw e; }
+  let list = null; try { list = await pull(); } catch (e) {}
+  if (!list) { list = EDITS.filter(e => e.id !== req.id); if (req.action === 'save') list = [...list, { id: req.id, data: req.data }]; try { cueEdits.keep(list); } catch (e) {} }
+  WAITING = null; el('rNew').classList.add('hidden'); rebuild(list);
+}
+el('edInfo').onclick = async e => {
+  const b = e.target.closest('button'); if (!b || !await writable()) return; b.disabled = true;
+  try {
+    if (b.dataset.lost) { if (confirm('이 수정을 지울까요? (휴지통에 30일 동안 남아요)')) await send({ action: 'delete', id: b.dataset.lost }); }
+    else if (b.dataset.show) { const r = HIDDEN.find(x => x.key === b.dataset.show), d = r.edit.data; await send(d.cue || d.act || d.note || d.kind || d.track ? { action: 'save', id: r.edit.id, data: { ...d, type: '수정', at: String(Date.now()) } } : { action: 'delete', id: r.edit.id }); }
+  } catch (err) { alert(err.message); }
+  b.disabled = false;
+};
 
 plLoad();
 (async () => {
   const [st, from] = await loadState();
   if (!st) { el('src').textContent = '정리본을 찾지 못했어요.'; el('list').innerHTML = '<div class="empty">동선·대본 정리본을 불러오지 못했어요.</div>'; return; }
   const sc = stateToScript(st), S = parseScript(sc.text), B = build(S.lines);
-  ALL = B.rows;
-  const d = st.lastSavedAt ? new Date(+st.lastSavedAt) : null;
-  el('src').textContent = `${sc.title || '동선·대본'} · ${from}${d ? ` · ${d.getMonth() + 1}/${d.getDate()} 저장` : ''} · 큐 ${ALL.length}개 (노래 ${ALL.filter(r => r.kind === 'song').length})`;
+  BASE = keyed(B.rows); HEAD = { title: sc.title, from, at: st.lastSavedAt };
   el('etc').innerHTML = B.etcLeft.length ? `<div class="box">${B.etcLeft.map(e => `<div>🎯 <b>${esc(e[3] || '기타 음원')}</b> · ${esc(e[1])} “${esc(e[2])}”</div>`).join('')}</div>` : '';
-  if (cur > ALL.length) cur = 0;
-  render();
+  rebuild(cueEdits.cached());   // 받아둔 수정으로 먼저, 새 수정은 이어서
   if (cur) { const r = document.querySelector(`.row[data-no="${cur}"]`); if (r) r.scrollIntoView({ block: 'center' }); }
+  pull().then(take).catch(() => {});
 })();
 }
 </script>

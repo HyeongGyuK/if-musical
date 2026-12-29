@@ -24,13 +24,14 @@ const CODE_VERSION = '@@CODEVER@@';      // 사이트를 만들 때 자동으로
 const TABS = {
   schedule: '일정', score: '악보·음악', videos: '연습영상',
   cast: '캐스팅', shows: '공연일정', info: '정보·링크', settings: '기본정보', private: '비공개',
-  notes: '연습노트', showday: '공연당일', feedback: '건의함', archive: '공연기록'
+  notes: '연습노트', showday: '공연당일', feedback: '건의함', archive: '공연기록', cues: '큐시트수정'
 };
 // 새로 생긴 탭: 시트에 없으면 처음 저장할 때 이 머리글로 만들어요
 const NEW_TAB_HEAD = {
   notes: ['날짜 (date)', '제목 (title)', '내용 (body)', '쓴 사람 (who)', '공지 고정 (pin)', '쓴 시각 (at)'],
   feedback: ['종류 (kind)', '제목 (title)', '자세히 (body)', '이름 (who)', '기기 (device)', '처리 (status)', '날짜 (date)', '쓴 시각 (at)'],
   archive: ['종류 (kind)', '날짜 (date)', '제목 (title)', '링크 (url)', '내용 (body)', '올린 사람 (who)'],
+  cues: ['수정 종류 (type)', '장면 (scene)', '원래 큐 (title)', '큐대사 (cue)', '할 일 (act)', '메모 (note)', '구분 (kind)', '음원 (track)', '고친 사람 (who)', '고친 시각 (at)', '붙는 곳 (key)', '앞 큐 (after)', '순서 (ord)'],
   showday: ['구분 (kind)', '날짜 (date)', '시간 (time)', '내용 (title)', '배역·담당 (who)', '메모 (note)', '순서 (no)']
 };
 const TRASH_TAB = '휴지통';
@@ -46,6 +47,7 @@ const VOICE_HEAD = ['key', 'who', 'team', 'role', 'text', 'scene', 'fileId', 'mi
 
 function doGet(e) {
   const p = e.parameter || {};
+  if (p.action === 'cues') return out_({ cues: read_('cues').rows.map(function (r) { return { id: r.id, data: r.data }; }) });   // 큐시트에서 고친 내용만
   if (p.action === 'version') return out_({ version: CODE_VERSION, show: SHOW_NAME });
   if (p.action === 'voiceList') return out_(voiceList_());
   if (p.action === 'voiceGet') return out_(voiceGet_(p.id));
@@ -156,7 +158,7 @@ function read_(section) {
 function listAll_() {
   const items = [];
   Object.keys(TABS).forEach(function (sec) {
-    if (PRIVATE_TABS.indexOf(sec) >= 0) return;
+    if (PRIVATE_TABS.indexOf(sec) >= 0 || sec === 'cues') return;   // 큐시트 수정은 큐시트가 따로 읽어요
     read_(sec).rows.forEach(function (r) { items.push({ id: r.id, section: sec, data: r.data }); });
   });
   return { items: items, authed: true };
