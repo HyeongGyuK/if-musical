@@ -37,8 +37,8 @@ const PRIVATE  = { label:'비공개 정보 (팀원만 보임)', fields:[['door',
 const STAGING_V = 3;  // staging.html을 바꿔 올릴 때 숫자를 올려주세요
 const PRACTICE_V = 20;
 const MYCUE_V = 2;   // mycue.html을 바꿔 올릴 때
-const OFFLINE_V = 2; // offline.html을 바꿔 올릴 때
-const CUES_V = 3;    // cuesheet.html을 바꿔 올릴 때 숫자를 올려주세요
+const OFFLINE_V = 3; // offline.html을 바꿔 올릴 때
+const CUES_V = 4;    // cuesheet.html을 바꿔 올릴 때 숫자를 올려주세요
 const MUSIC_V = 7;   // music.html을 바꿔 올릴 때 숫자를 올려주세요 // practice.html을 바꿔 올릴 때 숫자를 올려주세요
 const TABS = [['home','홈'], ...Object.entries(S).filter(([k,v]) => !v.hideTab).map(([k,v]) => [k, v.label])];
 
@@ -237,12 +237,15 @@ const sortedNotes = () => of('notes').slice().sort((a, b) => (!!b.data.pin - !!a
 // ---- 공연 당일 모드: 어두운 화면 · 콜타임 카운트다운 · 큰 체크리스트 · 화면 켜짐 유지 ----
 let showT = null, wake = null;
 const isoToday = () => { const t = today(); return `${t.getFullYear()}-${pad2(t.getMonth() + 1)}-${pad2(t.getDate())}`; };
+// 다른 앱에 다녀오면 휴대폰이 "화면 켜 두기"를 풀어요 → 돌아오면 다시 켜요
+function showAwake() { try { navigator.wakeLock && navigator.wakeLock.request('screen').then(w => { const b = $('#showMode'); if (b && !b.classList.contains('hidden')) wake = w; else w.release(); }).catch(() => {}); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { const b = $('#showMode'); if (!document.hidden && b && !b.classList.contains('hidden')) showAwake(); });
 function showModeOpen() {
   loadScenes();
   let box = $('#showMode');
   if (!box) { box = document.createElement('div'); box.id = 'showMode'; document.body.appendChild(box); }
   box.classList.remove('hidden'); document.body.style.overflow = 'hidden';
-  try { navigator.wakeLock && navigator.wakeLock.request('screen').then(w => { wake = w; }).catch(() => {}); } catch (e) {}
+  showAwake();
   const draw = () => {
     const now = new Date(), td = isoToday(), m = me(), mine = new Set([...((m.sum && m.sum.roles) || []), m.name].filter(Boolean));
     const todays = of('showday').filter(i => !i.data.date || iso(i.data.date) === td);
@@ -445,7 +448,7 @@ const folderBtn = () => { const f = safeUrl(one('settings')?.data.folder); retur
 // 팀 구분 없는 배역: '전 팀 공통' 칸이 있거나, A·B·C 이름이 모두 같을 때
 const common = d => d.all || (d.a && d.a === d.b && d.a === d.c ? d.a : '');
 const TEAM = [['a','A팀','앙상블 B'],['b','B팀','앙상블 C'],['c','C팀','앙상블 A']];
-let castTeam = 'all', sdMine = false, sdScene = false;
+let castTeam = 'all', sdMine = false, sdScene = false, sdAsk = false;
 // ---- 장면 목록 (동선·대본 정리본의 탭 이름) — 공연 당일 시트를 장면 순서로 보기 ----
 let SCENES = [], scenesAsked = false, stgStateP = null;
 // 동선·대본: 팀 공유본(☁️)과 정리본 파일 중 최신 것
@@ -562,7 +565,9 @@ const RENDER = {
     let checked = {}; try { checked = JSON.parse(localStorage.getItem(SP + 'hub-check') || '{}'); } catch (e) {}
     const onlyMine = sdMine && mine.size;
     const isMineRow = d => [...mine].some(r => String(d.who || '').includes(r));
-    const rows = list.filter(i => !onlyMine || isMineRow(i.data) || !i.data.who);
+    const isAsk = d => ['title', 'who', 'note', 'time', 'scene'].some(k => String(d[k] || '').includes('❓')), asks = list.filter(i => isAsk(i.data)).length;
+    if (!asks) sdAsk = false;   // 다 정리했으면 저절로 전체 보기로
+    const rows = list.filter(i => (!onlyMine || isMineRow(i.data) || !i.data.who) && (!sdAsk || isAsk(i.data)));
     const groups = KINDS.concat([...new Set(rows.map(i => i.data.kind).filter(k => k && !KINDS.includes(k)))]).map(k => [k, rows.filter(i => (i.data.kind || '기타') === k)]).filter(g => g[1].length);
     const key = x => `${iso(x.data.date) || '0'} ${String(hm(x.data.time) ? pad2(hm(x.data.time)[0]) + pad2(hm(x.data.time)[1]) : '9999')} ${String(x.data.no || '').padStart(4, '0')}`;
     const sceneGroups = () => {
@@ -574,8 +579,8 @@ const RENDER = {
         <input type="checkbox" class="sdck" data-ck="${i.id}" ${checked[i.id] ? 'checked' : ''} aria-label="준비 완료">
         <div class="main"><b>${i.data.time ? `<span class="sd-t">${esc(i.data.time)}</span> ` : ''}${esc(i.data.title || '')}</b><small>${esc([sdScene ? i.data.kind : '', i.data.date ? fmt(i.data.date) : '', i.data.who, !sdScene && i.data.scene ? '🎬 ' + sceneName(i.data.scene) : ''].filter(Boolean).join(' · '))}${i.data.note ? '\n' + esc(i.data.note) : ''}</small></div>${shareBtn(i)}${acts(i)}</div>`).join('')}</div>`).join('');
     if (!list.length) return '<div class="empty">아직 내용이 없어요. 콜타임, 리허설 순서, 배역별 의상·소품·퀵체인지를 <b>+ 추가</b>로 넣어 주세요.<br><small>체크 표시는 각자 휴대폰에만 저장돼서, 공연 전 내 준비물 확인용으로 쓸 수 있어요.</small></div>';
-    return `<div class="teams"><button class="team-chip t-all" data-act="showMode" style="background:#141416;color:#f1efe9">🌙 공연 모드</button><button class="team-chip t-all" data-act="sdShareAll">📤 시트 통째로 공유</button><button class="team-chip t-all" data-act="sdScene" aria-pressed="${sdScene}">${sdScene ? '🎬 장면 순서로 보는 중' : '🎬 장면 순서로 보기'}</button>${mine.size ? `<button class="team-chip t-all" data-act="sdMine" aria-pressed="${!!onlyMine}">${onlyMine ? '내 배역만 보는 중' : '내 배역만 보기'}</button>` : ''}<span class="blank">☑ 체크는 이 기기에만 저장돼요 (공연 전 내 준비물 확인용)</span>${Object.keys(checked).length ? '<button class="mini" data-act="sdReset">체크 모두 풀기</button>' : ''}</div>` +
-      (grpHtml || '<div class="empty">내 배역에 해당하는 항목이 없어요.</div>');
+    return `<div class="teams"><button class="team-chip t-all" data-act="showMode" style="background:#141416;color:#f1efe9">🌙 공연 모드</button><button class="team-chip t-all" data-act="sdShareAll">📤 시트 통째로 공유</button><button class="team-chip t-all" data-act="sdScene" aria-pressed="${sdScene}">${sdScene ? '🎬 장면 순서로 보는 중' : '🎬 장면 순서로 보기'}</button>${mine.size ? `<button class="team-chip t-all" data-act="sdMine" aria-pressed="${!!onlyMine}">${onlyMine ? '내 배역만 보는 중' : '내 배역만 보기'}</button>` : ''}${asks ? `<button class="team-chip t-all" data-act="sdAsk" aria-pressed="${sdAsk}">${sdAsk ? '❓ 확인할 것만 보는 중' : '❓ 확인할 것만'} (${asks})</button>` : ''}<span class="blank">☑ 체크는 이 기기에만 저장돼요 (공연 전 내 준비물 확인용)</span>${Object.keys(checked).length ? '<button class="mini" data-act="sdReset">체크 모두 풀기</button>' : ''}</div>` +
+      (grpHtml || `<div class="empty">${sdAsk ? '내 배역에는 확인할 항목이 없어요.' : '내 배역에 해당하는 항목이 없어요.'}</div>`);
   },
 };
 function table(sec, list) {
@@ -634,7 +639,7 @@ function stagingPrepare(force) {
       if (j.state) { window.__STAGING_SHARED_JSON__ = j.state; stgPut('shared', { savedAt: m.savedAt, text: j.state }); }
     } catch (e) {   // 인터넷이 없으면 기기에 받아둔 공유본으로 (예전 파일이 열리지 않게)
       const c = await stgGet('shared');
-      if (c && c.text) { window.__STAGING_SHARED_JSON__ = c.text; if (!stgMeta) stgMeta = { savedAt: c.savedAt, who: '받아둔 공유본' }; }
+      if (c && c.text) { window.__STAGING_SHARED_JSON__ = c.text; stgMeta = { savedAt: c.savedAt, who: '받아둔 공유본' }; }
       stgReady = null;   // 다음에 열 때 다시 확인
     }
   })();
@@ -659,19 +664,27 @@ function stagingInfo() {
   let opened = false; try { opened = !!fr?.contentWindow?.__OPENED_SHARED__; } catch (e) {}
   el.innerHTML = stgMeta ? `☁️ 팀 공유본: <b>${esc(stgMeta.who || '이름 없음')}</b> · ${esc(whenTxt(stgMeta.savedAt))}${stgMeta.note ? ' · ' + esc(stgMeta.note) : ''}${opened ? ' — <b>지금 이 공유본으로 열려 있어요</b>' : ''}` : '☁️ 아직 팀 공유본이 없어요. 고친 뒤 <b>모두에게 저장</b>을 누르면 팀 전체에 반영돼요.';
 }
+// 내가 고치기 시작한 공유본이 무엇인지 기억해 두고, 그 뒤에 다른 사람이 올렸으면 덮어쓰기 전에 알려줘요
+const stgBase = v => { try { if (v === undefined) return +localStorage.getItem(SP + 'hub-stg-base') || 0; localStorage.setItem(SP + 'hub-stg-base', String(v)); } catch (e) { return 0; } };
+const stgMark = w => { try { if (w && w.__OPENED_SHARED__ && stgMeta) stgBase(stgMeta.savedAt); } catch (e) {} };
+const stgFresh = async () => (await (await fetch(API + '?action=stagingMeta', { cache: 'no-store' })).json()).meta || null;
 async function stagingPublish() {
   const fr = $('#page iframe[data-sec="staging"]'), w = fr && fr.contentWindow;
   if (!w || !w.appState) return alert('정리본이 아직 열리지 않았어요. 잠시 후 다시 눌러 주세요.');
-  openDialog(`<h2>☁️ 모두에게 저장</h2><p style="margin:0 0 10px">지금 이 화면의 동선·대본을 <b>팀 공유본</b>으로 올려요. 다른 팀원이 허브에서 열면 이 내용으로 보여요.</p>
+  let seen; try { seen = await stgFresh(); } catch (e) { return alert('팀 공유본을 확인하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'); }
+  const clash = seen && seen.savedAt !== stgBase();
+  openDialog(`<h2>☁️ 모두에게 저장</h2>${clash ? `<div class="stg-clash">⚠️ <b>${esc(seen.who || '이름 없는 팀원')}</b>님이 ${esc(whenTxt(seen.savedAt))}에 올린 공유본이 있는데, 지금 이 화면에는 그 내용이 없을 수 있어요.${seen.note ? `<br>고친 내용: “${esc(seen.note)}”` : ''}<br>그대로 올리면 <b>그 내용이 팀 화면에서 사라져요.</b> 먼저 올린 분과 확인해 주세요.</div>` : ''}<p style="margin:0 0 10px">지금 이 화면의 동선·대본을 <b>팀 공유본</b>으로 올려요. 다른 팀원이 허브에서 열면 이 내용으로 보여요.</p>
     <label>무엇을 고쳤나요? (선택)<input name="note" placeholder="예: 2막 엔딩 동선 수정"></label>
     <label>올리는 사람<input name="who" value="${esc(me().name)}"></label>
-    <p class="blank" style="font-size:12.5px;margin:0">예전 공유본은 드라이브 "${esc(SK)} 동선 공유" 폴더에 최근 10개까지 남아요.</p>${buttons('올리기')}`, async fd => {
+    <p class="blank" style="font-size:12.5px;margin:0">예전 공유본은 드라이브 "${esc(SK)} 동선 공유" 폴더에 최근 10개까지 남아요.</p>${buttons(clash ? '확인했어요, 덮어쓰기' : '올리기')}`, async fd => {
+    const now = await stgFresh();   // 이 창을 띄워 둔 사이에 누가 올렸는지 한 번 더
+    if ((now ? now.savedAt : 0) !== (seen ? seen.savedAt : 0)) throw new Error(`방금 ${now && now.who || '다른 팀원'}님이 새로 올렸어요. 취소하고 다시 눌러 확인해 주세요.`);
     try { w.syncAllCurrentEdits && w.syncAllCurrentEdits(false); } catch (e) {}
     w.appState.lastSavedAt = Date.now();
     try { w.saveState && w.saveState(); } catch (e) {}
     const text = JSON.stringify(w.appState);
     const r = await api({ action: 'stagingSave', state: text, who: (fd.get('who') || '').trim(), note: (fd.get('note') || '').trim() });
-    stgMeta = r.meta; window.__STAGING_SHARED_JSON__ = text; stgPut('shared', { savedAt: r.meta.savedAt, text });
+    stgMeta = r.meta; stgBase(r.meta.savedAt); window.__STAGING_SHARED_JSON__ = text; stgPut('shared', { savedAt: r.meta.savedAt, text });
     stagingInfo(); notice('✅ 팀 공유본으로 올렸어요. 다른 팀원이 동선·대본을 다시 열면 반영돼요.'); setTimeout(() => notice(''), 5000);
   });
 }
@@ -688,7 +701,7 @@ async function renderStagingPage(sub) {
     if (!$('#stgHold')) return;   // 그사이 다른 탭으로 갔어요
     $('#stgHold').outerHTML = `<iframe class="staging" data-sec="staging" src="staging.html?v=${STAGING_V}" title="동선·대본 정리본"></iframe>`;
     fr = $('#page iframe[data-sec="staging"]');
-    fr.addEventListener('load', () => setTimeout(stagingInfo, 300));
+    fr.addEventListener('load', () => { stgMark(fr.contentWindow); setTimeout(stagingInfo, 300); });
     stagingInfo();
   }
   if (sub) stagingFind(fr, decodeURIComponent(sub));
@@ -871,12 +884,13 @@ document.addEventListener('click', e => {
      teamProg: teamProgDialog,
      showMode: showModeOpen, showModeClose,
      stgPublish: stagingPublish,
-     stgWindow: async () => { await stagingPrepare(); window.open('staging.html?v=' + STAGING_V, '_blank'); },
+     stgWindow: async () => { await stagingPrepare(); const w = window.open('staging.html?v=' + STAGING_V, '_blank'); if (w) w.addEventListener('load', () => stgMark(w)); },
      restore: async () => { b.disabled = true; b.textContent = '되돌리는 중…'; try { await api({ action: 'restore', trashId: b.dataset.trash }); await load(); b.textContent = '✅ 되돌렸어요'; setTimeout(() => trashFill && trashFill(), 900); } catch (err) { b.disabled = false; b.textContent = '되돌리기'; alert(err.message); } },
      practiceScene: () => { try { localStorage.setItem(SP + 'lp-scene', JSON.stringify(b.dataset.scene)); } catch (e) {} const fr = $('#page iframe[data-sec="practice"]'); if (fr) fr.remove(); location.hash = 'practice'; },
      repTeam: () => { repTeam = b.dataset.t; renderReport(); },
      repShare: reportShare,
      sdScene: () => { sdScene = !sdScene; try { localStorage.setItem(SP + 'hub-sdscene', sdScene ? '1' : '0'); } catch (e) {} render(); },
+     sdAsk: () => { sdAsk = !sdAsk; render(); },
      sdMine: () => { sdMine = !sdMine; try { localStorage.setItem(SP + 'hub-sdmine', sdMine ? '1' : '0'); } catch (e) {} render(); },
      sdReset: () => { if (confirm('이 기기의 체크를 모두 풀까요?')) { try { localStorage.removeItem(SP + 'hub-check'); } catch (e) {} render(); } }})[b.dataset.act]?.();
 });

@@ -13,7 +13,7 @@
 | 정리본 | 팀 공유본 12/18 | **공유본 없음** → 파일(11/25) 사용 |
 | 공연 시작 시간 · 콜타임 | 비어 있음 | 비어 있음 |
 
-버전: `app.js?v=40`, `hublib.js?v=2`, MUSIC_V 7, CUES_V 3, MYCUE_V 2, OFFLINE_V 2, STAGING_V 3, PRACTICE_V 20, Apps Script 75f832fc(두 공연).
+버전: `app.js?v=41`, `hublib.js?v=2`, MUSIC_V 7, CUES_V 4, MYCUE_V 2, OFFLINE_V 3, STAGING_V 3, PRACTICE_V 20, Apps Script 75f832fc(두 공연).
 
 **남은 확인 (사용자가 직접 할 일 — 물어보고 이어 가기)**
 1. 공연장에서 쓸 실제 기기로: 홈 → 📥 모두 받아두기 → 비행기 모드 → 큐시트 진행 모드에서 MR 재생. 1/9 전까지. *실제 아이폰에서는 아직 확인 못 함* (이어듣기 중 화면을 꺼도 다음 곡으로 넘어가는지도).
@@ -90,6 +90,12 @@ docs/        사람용 기록 (사이트엔 안 올라감)
 - offline.html 모두 받아두기: index.html·app.js에서 `?v=`와 `*_V` 숫자를 읽어 같은 주소로 Cache(`SP+'kb-hub-v1'`, sw.js와 같은 이름)에 저장 + 공유본(`kb-staging`) + 음원(`kb-tracks`). 그래서 **`const XXX_V = 숫자` 형식을 바꾸면 안 돼요.** 새 화면을 만들면 `pageList()`에도 추가.
 - mycue.html 내 등장 큐: 정리본 글에서 등장·퇴장·첫 대사·노래를 규칙으로 찾음(`flatten → moves/subjects → build`). 추정이라 빠지거나 틀릴 수 있다고 화면에 적어 둠.
 
+### 사고 막는 장치 (2026-12-29)
+- 화면 켜 두기: 다른 앱에 다녀오면 풀려서 `visibilitychange`에 다시 요청 — cuesheet `awake()`, app.js `showAwake()`.
+- 공유본 덮어쓰기 경고: `hub-stg-base`(내가 고치기 시작한 공유본의 savedAt). `stgMark()`가 공유본으로 열렸을 때, 저장 성공 때 기록. 저장 창을 열 때와 올리기 직전에 `stagingMeta`를 새로 확인. 화면 쪽에서만 막아요(Code.gs는 그대로).
+- 모두 받아두기: `fresh()`가 받아둔 뒤 바뀐 화면 버전·동선 공유본을 찾아 "준비 끝"을 취소. 큐시트 `readyUI()`는 MR 받아둔 개수 표시.
+- 공연 당일 `sdAsk`: ❓가 든 항목만 보기 (저장 안 함, ❓가 없으면 버튼도 없음).
+
 ### app.js 요점
 - `S` = 탭 정의(fields, sort, hidden, custom, hideTab). `RENDER`, `EMBED`(iframe 탭: staging, practice, cues), `renderPage`, `renderHome`, `acts`(편집 버튼), `SETTINGS`(기본정보 탭: venue, director, map, folder, m_label, m_date, **archived**).
 - 기록 보관: `isArch()`(기본정보 archived === '보관 중'), `canEdit(sec)`, `ARCH_OPEN=['archive','feedback']`.
@@ -118,6 +124,7 @@ node tools/build.js
 node tests/gas-server.js _site/kinkyboots tests/sample-data.json      # :8765
 SEED=someday node tests/gas-server.js _site/someday tests/sample-data.json
 python3 tests/smoke.py
+python3 tests/safety.py        # 덮어쓰기 경고·화면 켜 두기·받아둔 뒤 바뀐 것·❓만 보기 (서버 스스로)
 python3 tests/features.py      # 새 기능 + 오프라인. 서버를 스스로 켜고 꺼요 (8765가 비어 있어야 함)
 ```
 - 같은 줄에 `pkill -f gas-server.js`를 넣으면 그 셸까지 죽어요 — 따로 실행.

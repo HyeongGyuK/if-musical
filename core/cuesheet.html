@@ -47,6 +47,8 @@ h1{font-size:20px;margin:0}h1 small{display:block;font-size:12.5px;color:var(--s
 .run .ctl{display:grid;grid-template-columns:1fr 2fr;gap:10px;padding:12px 14px calc(14px + env(safe-area-inset-bottom))}
 .run .ctl button{border:0;border-radius:16px;padding:18px;font-size:18px;font-weight:800}
 .run .ctl .p{background:#333;color:#eee}.run .ctl .n{background:#ffd43b;color:#111}
+/* 받아둔 상태 */
+.rdy{flex:1;text-align:center;font-size:12.5px;color:#8ce99a}.rdy.no{color:#ffa94d}#ready.no{color:#c2410c;font-weight:700}#ready a{color:inherit}
 /* MR 재생 */
 .pl{border:1px solid #333;background:#1b1b1b;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:9px}
 .pl .chips{display:flex;gap:6px;flex-wrap:wrap}
@@ -83,12 +85,13 @@ h1{font-size:20px;margin:0}h1 small{display:block;font-size:12.5px;color:var(--s
     <button class="btn" id="printBtn">🖨 인쇄</button>
   </div>
   <p class="stat noprint">동선·대본 정리본에서 자동으로 만든 목록이에요. <b>🎯 표시</b>는 정해진 큐대사, 나머지 큐는 바로 앞 대사를 보여줘요. <b>▶ 진행 모드</b>에서는 그 큐의 MR을 바로 틀 수 있어요 (PC: 스페이스 = 다음 큐, P = 재생·일시정지). 정리본이 바뀌면 이 목록도 같이 바뀌어요.</p>
+  <p class="stat noprint" id="ready"></p>
   <div id="etc"></div>
   <div id="list"><div class="empty">불러오는 중…</div></div>
 </div>
 <div class="dock hidden" id="dock"><span id="dockT"></span><button id="dockStop">⏹ 정지</button></div>
 <div class="run" id="run">
-  <div class="top"><span id="rPos"></span><button id="rClose">닫기 ✕</button></div>
+  <div class="top"><span id="rPos"></span><span id="rReady" class="rdy"></span><button id="rClose">닫기 ✕</button></div>
   <div class="now">
     <div class="lbl" id="rScene"></div>
     <div><div class="lbl">큐</div><div class="q" id="rCue"></div></div>
@@ -240,7 +243,7 @@ async function plPlay() {
   const my = ++PL.busy;
   try {
     let u = files.urls.get(f.id);   // 미리 꺼내 둔 곡은 기다림 없이
-    if (!u) { PL.loading = true; plUI(); u = await files.url(f, p => { if (my === PL.busy) { PL.msg = `⬇ 받는 중 ${Math.round(p * 100)}%`; plTime(); } }); PL.have.add(f.id); }
+    if (!u) { PL.loading = true; plUI(); u = await files.url(f, p => { if (my === PL.busy) { PL.msg = `⬇ 받는 중 ${Math.round(p * 100)}%`; plTime(); } }); PL.have.add(f.id); readyUI(); }
     if (my !== PL.busy) return;
     PL.loading = false; PL.msg = ''; A.src = u; PL.playing = f; await A.play();
   } catch (e) { if (my !== PL.busy) return; PL.loading = false; PL.msg = e && e.name === 'NotAllowedError' ? '준비됐어요. ▶를 한 번 더 눌러 주세요' : files.tooBig(f) ? '⚠️ ' + e.message : '⚠️ 음원을 받지 못했어요. 인터넷을 확인해 주세요'; }
@@ -260,7 +263,17 @@ function choose(id) {   // 고른 음원은 이 큐에 기억해 둬요 (이 기
 }
 el('plChips').onclick = e => { const b = e.target.closest('[data-f]'); if (b) choose(b.dataset.f); };
 el('plAll').onchange = () => { if (el('plAll').value) choose(el('plAll').value); el('plAll').value = ''; };
+// 이 기기에 MR을 다 받아뒀는지 (BGM·효과음 포함) → 목록 위와 진행 모드 위쪽에
+function readyUI() {
+  const L = [...HubLib.NUMS.flatMap(x => files.of(x.n, 'mr')), ...files.of(0)], n = L.filter(f => PL.have.has(f.id)).length, miss = L.length - n;
+  let at = 0; try { at = JSON.parse(localStorage.getItem(SP + 'off-at')) || 0; } catch (e) {}
+  const when = at ? new Date(at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  el('ready').className = 'stat noprint' + (miss ? ' no' : ''); el('rReady').className = 'rdy' + (miss ? ' no' : '');
+  el('ready').innerHTML = !L.length ? '' : miss ? `⚠️ 이 기기에 MR ${miss}개를 아직 안 받았어요 (${n}/${L.length}) · <a href="index.html#offline" target="_top">📥 모두 받아두기</a>` : `✅ 이 기기에 MR ${n}/${L.length}개를 모두 받아뒀어요${when ? ` · 마지막으로 받은 때 ${when}` : ''}`;
+  el('rReady').textContent = !L.length ? '' : `${miss ? '⚠️' : '📥'} MR ${n}/${L.length}`;
+}
 function plList() {
+  readyUI();
   el('plAll').innerHTML = '<option value="">🎵 다른 음원 고르기…</option>' + allFiles().map(f => `<option value="${esc(f.id)}">${esc(trackName(f))}</option>`).join('');
   if (PL.row) { const keep = PL.playing || (PL.sel && PL.sel.id); if (!keep) PL.sel = pickFor(PL.row); plCue(PL.row, ALL[cur]); }
 }
@@ -273,7 +286,10 @@ async function plLoad() {   // 저장해 둔 목록으로 바로, 새 목록은 
 function fullFrame(on) {
   try { const f = window.frameElement; if (f) f.style.cssText = on ? 'position:fixed;inset:0;width:100%;height:100%;min-height:0;margin:0;border:0;border-radius:0;z-index:9999' : ''; } catch (e) {}
 }
-el('runBtn').onclick = async () => { if (!cur) cur = 1; fullFrame(true); el('run').classList.add('on'); files.stored().then(s => { PL.have = s; warm(PL.sel); plUI(); }); runRender(); plUI(); try { wake = await navigator.wakeLock.request('screen'); } catch (e) {} };
+// 진행 모드 동안 화면을 켜 둬요. 다른 앱에 다녀오면 휴대폰이 풀어 버려서, 돌아오면 다시 켜요
+async function awake() { try { const w = await navigator.wakeLock.request('screen'); if (el('run').classList.contains('on')) wake = w; else w.release(); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && el('run').classList.contains('on')) awake(); });
+el('runBtn').onclick = async () => { if (!cur) cur = 1; fullFrame(true); el('run').classList.add('on'); files.stored().then(s => { PL.have = s; warm(PL.sel); plUI(); readyUI(); }); runRender(); plUI(); awake(); };
 el('rClose').onclick = () => { fullFrame(false); el('run').classList.remove('on'); try { wake && wake.release(); } catch (e) {} setCur(cur, true); plUI(); };
 el('rNextBtn').onclick = () => setCur(cur + 1);
 el('rPrev').onclick = () => setCur(cur - 1);
