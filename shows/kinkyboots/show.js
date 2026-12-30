@@ -20,6 +20,7 @@ self.SHOW = {
   // 악보·음악 페이지
   music: {
     trackMatch: 'number',          // 음원 파일 앞 번호로 넘버를 찾아요 ("4. Land of Lola.mp3")
+    showAct2: 14,                  // 공연본 MR(파일 이름 "… 공연본 08 …")은 14번부터 2막
     pad: true,                     // M04 처럼 두 자리
     nums: [
   { n: 1, t: 'PRICE AND SON · THE MOST BEAUTIFUL THING', k: '프라이스 앤 선 · 세상 가장 아름다운 것', act: 1 },

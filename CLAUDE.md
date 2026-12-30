@@ -13,7 +13,7 @@
 | 정리본 | 팀 공유본 12/18 | **공유본 없음** → 파일(11/25) 사용 |
 | 공연 시작 시간 · 콜타임 | 비어 있음 | 비어 있음 |
 
-버전: `app.js?v=44`, `hublib.js?v=3`, MUSIC_V 8, CUES_V 5, MYCUE_V 3, OFFLINE_V 4, STAGING_V 3, PRACTICE_V 20, Apps Script **380f20c0** (12/30 무대전환 탭 추가 — 두 공연 재배포 필요. `?action=version`으로 됐는지 확인. 그 전 acfb1c66).
+버전: `app.js?v=45`, `hublib.js?v=4`, MUSIC_V 9, CUES_V 6, MYCUE_V 4, OFFLINE_V 5, STAGING_V 3, PRACTICE_V 21, Apps Script **380f20c0** (12/30 무대전환 탭 추가 — 두 공연 재배포 필요. `?action=version`으로 됐는지 확인. 그 전 acfb1c66).
 
 **남은 확인 (사용자가 직접 할 일 — 물어보고 이어 가기)**
 1. 공연장에서 쓸 실제 기기로: 홈 → 📥 모두 받아두기 → 비행기 모드 → 큐시트 진행 모드에서 MR 재생. 1/9 전까지. *실제 아이폰에서는 아직 확인 못 함* (이어듣기 중 화면을 꺼도 다음 곡으로 넘어가는지도).
@@ -102,6 +102,13 @@ docs/        사람용 기록 (사이트엔 안 올라감)
 - 저장 직전에 최신을 받아 `at`을 비교해 먼저 고친 사람을 알려줌. 진행 모드에서는 저절로 안 바뀌고 `rNew`를 눌러야 반영. 보던 큐는 `cue-posKey`로 유지.
 - 기기 저장 `cue-edits`(오프라인용). `track`은 `종류|파일이름`.
 
+### 공연본 MR (2026-12-30, 킹키부츠)
+- 팀이 공연용으로 받은 MR 33개. **공연본 번호(1~23)는 허브 넘버(1~16)와 달라서** 파일 이름을 `허브넘버. 공연본 NN[-조각] 제목`으로 바꿔 드라이브 `공연본 MR` 폴더에 둬요(예: `6. 공연본 08 Step One (주환).mp3`). 허브 넘버가 없는 전환 음악은 `0.`.
+- `hublib.js` `showNo()`가 이름의 "공연본 NN"을 읽어 `files.show`(공연 순서)를 만들어요. 같은 NN이 여럿이면 버전(배우·키) → `mShowPick`(기기 저장)에서 고른 하나만 이어듣기. `show.js`의 `showAct2: 14` = 14번부터 2막.
+- 공연본이 있으면 곡의 기본 MR·MR 이어듣기는 공연본. 예전 MR과 크기가 같으면 하나로 합치되 **예전 id**를 써요(받아둔 음원·악보 타이밍 유지).
+- **대사 연습은 일부러 예전 전체 MR**을 써요(`late`) — 가사 맞춤·녹음이 그 파일 기준.
+- 노션에는 `…/kinkyboots/music.html?view=show`를 끼워 넣어요. 주소를 바꾸면 노션이 깨져요.
+
 ### 무대전환표 (2026-12-30)
 - 시트 `무대전환` 탭(section `shift`: no, act, title, props, in, out, note), 화면은 app.js `RENDER.shift`. 그리스 때 엑셀 틀과 같은 칸. 아직 안 정한 것은 `???`(빨갛게, `shAsk`로 모아 보기), `[시작]` 같은 말은 굵게.
 - **허브가 원본.** 노션에는 `…/kinkyboots/?view=shift`(`VIEW`, 표만·보기 전용)를 끼워 넣어서 동기화가 필요 없어요. 노션 요청도 0. 이 주소를 바꾸면 노션 화면이 깨져요.
@@ -142,6 +149,7 @@ node tests/gas-server.js _site/kinkyboots tests/sample-data.json      # :8765
 SEED=someday node tests/gas-server.js _site/someday tests/sample-data.json
 python3 tests/smoke.py
 python3 tests/notion_sync.py   # 노션 요청 수·변경 감지·한도 초과 (서버 스스로, 브라우저 없이)
+python3 tests/showcut.py       # 공연본 MR (서버 스스로)
 python3 tests/shift.py         # 무대전환표 (서버 스스로)
 python3 tests/cue_edit.py      # 큐시트 고치기 (서버 스스로)
 python3 tests/safety.py        # 덮어쓰기 경고·화면 켜 두기·받아둔 뒤 바뀐 것·❓만 보기 (서버 스스로)

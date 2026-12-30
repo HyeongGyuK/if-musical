@@ -1611,7 +1611,9 @@ const music = {
   // 곡 번호 → { ar, mr } (8-1 같은 나눠진 파일은 parts 로)
   async byNum() {
     const out = {};
-    [...(await this.tracks())].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko', { numeric: true })).forEach(t => {
+    // 공연본(공연용으로 나눈 MR)은 뒤로: 가사·녹음이 지금 쓰는 전체 MR에 맞춰져 있어요
+    const late = t => /공연본/.test(String(t.name).normalize('NFC')) ? 1 : 0;
+    [...(await this.tracks())].sort((a, b) => late(a) - late(b) || String(a.name).localeCompare(String(b.name), 'ko', { numeric: true })).forEach(t => {
       const n = trackNum(t.name);
       if (!n || !t.kind) return;
       const o = out[n] || (out[n] = { ar: null, mr: null, parts: [] });

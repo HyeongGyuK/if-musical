@@ -36,11 +36,11 @@ const isArch = () => String(one('settings')?.data?.archived || '').trim() === '�
 const canEdit = sec => !isArch() || ARCH_OPEN.includes(sec);
 const PRIVATE  = { label:'비공개 정보 (팀원만 보임)', fields:[['door','연습실 비밀번호','text'],['memo','기타 메모','textarea']] };
 const STAGING_V = 3;  // staging.html을 바꿔 올릴 때 숫자를 올려주세요
-const PRACTICE_V = 20;
-const MYCUE_V = 3;   // mycue.html을 바꿔 올릴 때
-const OFFLINE_V = 4; // offline.html을 바꿔 올릴 때
-const CUES_V = 5;    // cuesheet.html을 바꿔 올릴 때 숫자를 올려주세요
-const MUSIC_V = 8;   // music.html을 바꿔 올릴 때 숫자를 올려주세요 // practice.html을 바꿔 올릴 때 숫자를 올려주세요
+const PRACTICE_V = 21;
+const MYCUE_V = 4;   // mycue.html을 바꿔 올릴 때
+const OFFLINE_V = 5; // offline.html을 바꿔 올릴 때
+const CUES_V = 6;    // cuesheet.html을 바꿔 올릴 때 숫자를 올려주세요
+const MUSIC_V = 9;   // music.html을 바꿔 올릴 때 숫자를 올려주세요 // practice.html을 바꿔 올릴 때 숫자를 올려주세요
 const TABS = [['home','홈'], ...Object.entries(S).filter(([k,v]) => !v.hideTab).map(([k,v]) => [k, v.label])];
 
 let items = [], authed = true, pw = '';

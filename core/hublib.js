@@ -15,6 +15,9 @@ function trackNum(name) {
   return 0;   // 앞 번호는 예전 순서일 수 있어 믿지 않아요 → BGM·효과음은 "기타 음원"으로
 }
 const trackPart = name => SM.trackMatch === 'number' ? +((String(name).match(/^\s*\d+\s*-\s*(\d+)/) || [])[1] || 0) : 0;
+// 공연본: 파일 이름에 "공연본 08" "공연본 11-2"처럼 적힌 공연용 MR. 앞의 넘버와 따로 공연 순서를 나타내요
+const showNo = name => { const m = String(name).normalize('NFC').match(/공연본\s*(\d+)(?:-(\d+))?/); return m ? [+m[1], +(m[2] || 0)] : null; };
+const showLast = SM.showAct2 || Infinity;   // 이 번호부터 2막
 const shortName = name => String(name).normalize('NFC').replace(/\.\w+$/, '').replace(/^\s*M?\d+(-\d+)?\s*[._ -]*/i, '').replace(/_/g, ' ').replace(/\s*\b(MR|AR)\b\s*/gi, ' ').trim();
 
 // ── 서버 요청 (바쁘면 다시 시도) ──
@@ -77,7 +80,7 @@ const unb64 = str => { const bin = atob(str), u = new Uint8Array(bin.length); fo
 // ── 드라이브 파일 목록 ──
 const BIG = 50 * 1048576;   // Apps Script가 이보다 큰 파일은 내주지 못해요 (구글 제한)
 const files = {
-  list: [], by: {}, ok: null, err: '',
+  list: [], by: {}, show: [], ok: null, err: '',
   async load(force) {
     if (!CLOUD) { this.ok = false; this.err = '드라이브 주소가 설정되지 않았어요.'; return; }
     try {
@@ -104,9 +107,13 @@ const files = {
     return new Set(this.list.filter(t => have.get(t.id) > 0 && (!t.size || have.get(t.id) === +t.size)).map(t => t.id));
   },
   index() {
-    const by = {};
+    const by = {}, no = t => t.kind === 'mr' ? showNo(t.name) : null, bare = t => String(t.name).normalize('NFC').replace(/\.\w+$/, '');
+    // 공연본이 있으면 그 곡의 기본 MR은 공연본. 예전 MR과 똑같은 파일이면 하나만 보여요 (받아둔 음원·악보 타이밍이 이어지게 예전 id를 써요)
+    const same = (a, b) => b.kind === 'mr' && !no(b) && trackNum(a.name) && trackNum(a.name) === trackNum(b.name) && +a.size > 0 && +a.size === +b.size, gone = new Set();
+    const all = this.list.map(t => { if (!no(t)) return t; const o = this.list.find(b => same(t, b) && !gone.has(b.id)); if (!o) return t; gone.add(o.id); return { ...t, id: o.id }; }).filter(t => no(t) || !gone.has(t.id));
+    const order = (a, b) => { const x = no(a), y = no(b); return x && y ? x[0] - y[0] || x[1] - y[1] || bare(a).localeCompare(bare(b), 'ko', { numeric: true }) : x ? -1 : y ? 1 : 0; };
     // 같은 넘버에 파일이 여럿이면(보드카 두 버전, 칵테일 사랑 느린·빠른 …) 첫 번째가 기본, 나머지는 추가 버튼
-    [...this.list].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko', { numeric: true })).forEach(t => {
+    all.sort((a, b) => order(a, b) || String(a.name).localeCompare(String(b.name), 'ko', { numeric: true })).forEach(t => {
       if (!t.kind) return;
       const n = t.kind === 'score' ? (trackNum(t.name) || -1) : trackNum(t.name);   // 0 = 곡 이름이 없는 BGM·효과음
       if (n < 0) return;
@@ -119,6 +126,8 @@ const files = {
       else if (!o[t.kind]) o[t.kind] = f; else { f.part = o.parts.length + 1; o.parts.push(f); }
     });
     this.by = by;
+    // 공연 순서 목록: key가 같은 파일이 여럿이면 버전(배우별·키별)
+    this.show = all.filter(no).map(t => { const x = no(t), n = trackNum(t.name); return { ...t, n, no: x, key: x[0] + '-' + x[1], act: x[0] < showLast ? 1 : 2, title: shortName(t.name).replace(/^공연본\s*\d+(-\d+)?\s*[._ -]*/, '') }; });
   },
   urls: new Map(),
   async blob(t, onProgress, fresh, keep) {

@@ -6,7 +6,7 @@
 <title>🎼 음악</title>
 <script src="show.js"></script>
 <script src="config.js"></script>
-<script src="hublib.js?v=3"></script>
+<script src="hublib.js?v=4"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <style>
 :root{--ink:#1d1d1f;--sub:#6e6e73;--line:#e5e5ea;--bg:#f5f5f7;--card:#fff;--gold:#b08d3c;--goldbg:#fbf6ea;--violet:#7c3aed;--blue:#1c7ed6}
@@ -78,6 +78,10 @@ button,select,input{font:inherit;color:inherit}
 .mini .bar{position:absolute;left:0;top:0;height:2px;background:var(--gold)}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#111;color:#fff;padding:9px 14px;border-radius:12px;font-size:14px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
 .toast.on{opacity:1}
+#showSet summary{cursor:pointer;font-size:15px}
+.srow{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap}.srow:first-child{margin-top:10px}
+.srow .no{min-width:44px;font-weight:700;font-size:13px;color:var(--sub)}.srow .ti{flex:1;min-width:130px;font-size:14px;overflow-wrap:anywhere}.srow.now .ti{font-weight:700}.srow.off .ti{color:var(--sub)}
+.viewshow #q,.viewshow #qAr,.viewshow #qPickBtn,.viewshow #stat,.viewshow #list{display:none}.viewshow #miniOpen{cursor:default!important}
 .empty{padding:30px;text-align:center;color:var(--sub)}
 @media (max-width:560px){.badge{width:40px;height:40px;font-size:12px}.num h3{font-size:15px}.player .pp{width:42px;height:42px}}
 </style>
@@ -100,6 +104,7 @@ button,select,input{font:inherit;color:inherit}
       </div>
       <div class="qpick hidden" id="qPick"></div>
     </div>
+    <details class="card hidden" id="showSet"><summary><b>🎭 공연본 MR</b> <span class="stat" id="showCnt"></span></summary><div id="showList"></div></details>
     <div id="list"></div>
   </section>
 
@@ -269,8 +274,12 @@ const Q = { on: false, kind: '', act: 0, list: [], i: 0, loop: store.get('mLoop'
 // 버전이 여럿인 곡(남/여, 배역별 …)에서 이어듣기에 뺄 파일. 이 기기에 기억해요 (다시 올려도 이어지게 파일 이름으로)
 let skip = store.get('mSkip', []) || [];
 const skipKey = f => f.kind + '|' + String(f.name).normalize('NFC').replace(/\.\w+$/, '');
-const queueList = (kind, a) => NUMS.filter(x => !a || x.act === a).flatMap(x => files.flow(x.n, kind).filter(f => !skip.includes(skipKey(f))).map(f => ({ n: x.n, f })));
-const multi = () => ['mr', 'ar'].flatMap(k => NUMS.map(x => ({ x, k, list: files.flow(x.n, k) })).filter(g => g.list.length > 1));
+// 공연본이 있으면 MR 이어듣기는 공연본을 공연 순서대로 (전환 음악까지). 버전이 여럿이면 고른 하나만
+const showPick = () => store.get('mShowPick', {}) || {};
+const showAlts = f => files.show.filter(x => x.key === f.key);
+const showOn = f => { const L = showAlts(f), k = showPick()[f.key]; return (L.find(x => skipKey(x) === k) || L[0]).id === f.id; };
+const queueList = (kind, a) => kind === 'mr' && files.show.length ? files.show.filter(f => (!a || f.act === a) && showOn(f)).map(f => ({ n: f.n, f })) : NUMS.filter(x => !a || x.act === a).flatMap(x => files.flow(x.n, kind).filter(f => !skip.includes(skipKey(f))).map(f => ({ n: x.n, f })));
+const multi = () => (files.show.length ? ['ar'] : ['mr', 'ar']).flatMap(k => NUMS.map(x => ({ x, k, list: files.flow(x.n, k) })).filter(g => g.list.length > 1));
 function pickUI(keepList) {   // keepList: 고르는 중에는 목록을 다시 그리지 않아요 (키보드 위치 유지)
   const G = multi(); el('qPickBtn').classList.toggle('hidden', !G.length);
   const off = G.reduce((a, g) => a + g.list.filter(f => skip.includes(skipKey(f))).length, 0);
@@ -290,7 +299,7 @@ el('qPick').onchange = e => {
   }
   queueUI();
 };
-const queueMissing = (kind, a) => NUMS.filter(x => (!a || x.act === a) && !files.of(x.n, kind).length);
+const queueMissing = (kind, a) => kind === 'mr' && files.show.length ? [] : NUMS.filter(x => (!a || x.act === a) && !files.of(x.n, kind).length);
 function queueStart(kind) {
   const list = queueList(kind, act);
   if (!list.length) return toast(`${kind.toUpperCase()} 음원이 없어요`);
@@ -366,7 +375,20 @@ function kindBtn(n, f, label, cls = '') {
   const on = P.file && P.file.id === f.id && !A.paused;
   return `<button class="pb ${cls} ${on ? 'on' : ''}" data-play="${n}" data-id="${f.id}">${on ? '⏸' : '▶'} ${label}${durs[f.id] ? ` <span class="blank">${mmss(durs[f.id])}</span>` : ''}</button>`;
 }
+const VIEWSHOW = new URLSearchParams(location.search).get('view') === 'show';   // 노션에 끼워 넣는 화면: 공연본만
+if (VIEWSHOW) { document.documentElement.classList.add('viewshow'); el('showSet').open = true; }
+function renderShow() {
+  const L = files.show.filter(f => !act || f.act === act); el('showSet').classList.toggle('hidden', !files.show.length && !VIEWSHOW);
+  el('showCnt').textContent = files.show.length ? `공연 순서대로 ${L.length}개 · 이 기기에서 틀 버전을 고를 수 있어요` : files.ok === null ? '불러오는 중…' : files.ok === false ? files.err : '아직 드라이브에 공연본이 없어요';
+  el('showList').innerHTML = L.map(f => { const alt = showAlts(f).length > 1, on = showOn(f);
+    return `<div class="srow${P.file && P.file.id === f.id ? ' now' : ''}${on ? '' : ' off'}"><span class="no">${f.no[0]}${f.no[1] ? '-' + f.no[1] : ''}</span><span class="ti">${esc(f.title)}</span>${alt ? `<button class="pb" data-ver="${esc(f.id)}" aria-pressed="${on}">${on ? '✓ 이 버전으로 이어듣기' : '이 버전 고르기'}</button>` : ''}${kindBtn(f.n, f, 'MR', 'mr')}</div>`; }).join('')
+    + (VIEWSHOW ? `<div class="srow"><a class="pb" style="text-decoration:none" href="./#score" target="_blank" rel="noopener">↗ 허브 악보·음악에서 열기</a></div>` : '');
+}
+el('showList').addEventListener('click', e => { const b = e.target.closest('[data-ver]'); if (!b) return; const f = files.show.find(x => x.id === b.dataset.ver); store.set('mShowPick', { ...showPick(), [f.key]: skipKey(f) });
+  if (Q.on && Q.kind === 'mr' && Q.list[Q.i]) { const cur = Q.list[Q.i], L = queueList('mr', Q.act); let i = L.findIndex(x => x.f.key === cur.f.key); if (i >= 0) { L[i] = cur; Q.list = L; Q.i = i; } }   // 듣는 중이면 다음 곡부터
+  ui(); });
 function renderList() {
+  renderShow();
   const words = q.trim().toLowerCase();
   const rows = NUMS.filter(x => (!act || x.act === act) && (!words || (code(x.n) + x.t + x.k + x.n).toLowerCase().includes(words)));
   const by = files.by;
@@ -399,7 +421,7 @@ el('actSeg').onclick = e => { const b = e.target.closest('button'); if (!b) retu
 el('q').oninput = e => { q = e.target.value; renderList(); };
 document.addEventListener('click', e => {
   const p = e.target.closest('[data-play]');
-  if (p) { const n = +p.dataset.play, all = [files.by[n]?.ar, files.by[n]?.mr, ...(files.by[n]?.parts || [])], f = all.find(x => x && x.id === p.dataset.id); playFile(n, f); return; }
+  if (p) { const n = +p.dataset.play, all = [files.by[n]?.ar, files.by[n]?.mr, ...(files.by[n]?.parts || [])], f = files.show.find(x => x.id === p.dataset.id) || all.find(x => x && x.id === p.dataset.id); playFile(n, f); return; }
   const o = e.target.closest('[data-open]');
   if (o) { location.hash = 'm=' + o.dataset.open; return; }
   if (e.target.id === 'refresh') { e.target.disabled = true; files.load(true).then(() => { renderStat(); renderList(); queueUI(); if (DV.n) openDetail(DV.n, true); }); }
@@ -586,8 +608,8 @@ function ui() {
   const x = numOf(P.n);
   el('mini').classList.toggle('hidden', !P.file || (!Q.on && !el('detailView').classList.contains('hidden') && P.n === DV.n));
   queueUI();
-  if (P.file && !x) { el('miniT').textContent = P.file.label || '기타 음원'; el('miniS').textContent = P.loading ? '받는 중…' : `${P.kind.toUpperCase()} · ${playing ? '재생 중' : '일시정지'}`; }
-  if (P.file && x) { el('miniT').textContent = `${code(P.n)} ${x.t}`; el('miniS').textContent = P.loading ? '받는 중…' : `${P.file.part ? P.n + '-' + P.file.part + ' ' : ''}${P.kind.toUpperCase()} · ${Q.on ? `${Q.i + 1}/${Q.list.length} · ` : ''}${playing ? '재생 중' : '일시정지'}`; }
+  if (P.file && !x) { el('miniT').textContent = P.file.title || P.file.label || '기타 음원'; el('miniS').textContent = P.loading ? '받는 중…' : `${P.kind.toUpperCase()} · ${playing ? '재생 중' : '일시정지'}`; }
+  if (P.file && x) { el('miniT').textContent = P.file.title ? `${code(P.n)} ${P.file.title}` : `${code(P.n)} ${x.t}`; el('miniS').textContent = P.loading ? '받는 중…' : `${P.file.part ? P.n + '-' + P.file.part + ' ' : ''}${P.kind.toUpperCase()} · ${Q.on ? `${Q.i + 1}/${Q.list.length} · ` : ''}${playing ? '재생 중' : '일시정지'}`; }
   el('miniPP').textContent = playing ? '⏸' : '▶';
   // 상세
   const here = P.file && P.n === DV.n;
@@ -600,7 +622,7 @@ function ui() {
 }
 el('miniPP').onclick = () => { if (A.paused) A.play().catch(() => {}); else A.pause(); };
 el('miniX').onclick = () => { A.pause(); P.file = null; queueOff(); };
-el('miniOpen').onclick = () => { if (P.n) location.hash = 'm=' + P.n; };
+el('miniOpen').onclick = () => { if (P.n && !VIEWSHOW) location.hash = 'm=' + P.n; };
 
 // ── 라우팅 ──
 function route() {
