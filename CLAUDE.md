@@ -13,7 +13,7 @@
 | 정리본 | 팀 공유본 12/18 | **공유본 없음** → 파일(11/25) 사용 |
 | 공연 시작 시간 · 콜타임 | 비어 있음 | 비어 있음 |
 
-버전: `app.js?v=42`, `hublib.js?v=3`, MUSIC_V 8, CUES_V 5, MYCUE_V 3, OFFLINE_V 4, STAGING_V 3, PRACTICE_V 20, Apps Script **b9772ada** (12/29 큐시트 고치기 — 두 공연 재배포가 필요해요. `?action=version`으로 됐는지 확인).
+버전: `app.js?v=43`, `hublib.js?v=3`, MUSIC_V 8, CUES_V 5, MYCUE_V 3, OFFLINE_V 4, STAGING_V 3, PRACTICE_V 20, Apps Script **acfb1c66** (12/29 노션 요청 줄이기 — 두 공연 재배포가 필요해요. `?action=version`으로 됐는지 확인).
 
 **남은 확인 (사용자가 직접 할 일 — 물어보고 이어 가기)**
 1. 공연장에서 쓸 실제 기기로: 홈 → 📥 모두 받아두기 → 비행기 모드 → 큐시트 진행 모드에서 MR 재생. 1/9 전까지. *실제 아이폰에서는 아직 확인 못 함* (이어듣기 중 화면을 꺼도 다음 곡으로 넘어가는지도).
@@ -24,7 +24,7 @@
 6. 팀 공지를 보냈는지 (문구는 전달함).
 
 **지켜볼 것**
-- 매일 점검(check.yml)은 12/28 직접 실행(#1)은 성공. **12/29 아침 예약 실행은 10:30까지 기록이 없었어요.** 다음에 볼 때 [Actions](https://github.com/HyeongGyuK/if-musical/actions/workflows/check.yml)에 `Scheduled` 실행이 생겼는지 확인하고, 계속 없으면 cron 시각을 바꿔 보기.
+- 매일 점검(check.yml): 예약 실행도 됨. 다만 12/29 08:17 예약이 **13:39에** 돌았어요(5시간 22분 늦음, 성공) → 새벽 01:37로 앞당김. [Actions](https://github.com/HyeongGyuK/if-musical/actions/workflows/check.yml)에서 아침 전에 도는지 보기.
 - 그 실행에 뜬 Node.js 20 경고는 지금은 무시해도 됨 → 공연 뒤 `actions/checkout`·`setup-node` 버전 올리기.
 
 **새 세션 시작 순서**: ① 저장소 연결 → 이 파일 읽기 ② `git log -5`로 이 문서 뒤에 바뀐 게 있는지 보기 ③ 위 숫자는 달라졌을 수 있으니 실제 사이트에서 다시 확인 ④ 작업이 끝나면 이 "지금 상태"를 고쳐서 같이 올리기.
@@ -61,7 +61,7 @@ core/apps-script/Code.template.gs
 shows/<dir>/ show.js config.js staging.html manifest.webmanifest icon-192/512.png apple-touch-icon.png hub-guide.html practice-guide.html README.md
 site/        index.html(공연 목록, shows.json 읽음) new-show.html(새 공연 zip 만들기)
 tools/build.js   core → _site/<dir>/, 그 위에 shows/<dir>/ 덮어쓰기, apps-script/Code.gs·version.json 생성, shows.json
-tools/check.js   매일 자동 점검 (.github/workflows/check.yml, 한국 08:17). 읽기만. 기록이 공개되니 이름·일정 내용은 찍지 않기
+tools/check.js   매일 자동 점검 (.github/workflows/check.yml, 한국 01:37 예약 — 몇 시간 늦을 수 있음). 읽기만. 기록이 공개되니 이름·일정 내용은 찍지 않기
 tests/       gas-server.js(가짜 Apps Script) sample-data.json smoke.py features.py(이어듣기·오프라인·큐시트 MR·내 등장 큐)
 docs/        사람용 기록 (사이트엔 안 올라감)
 ```
@@ -89,6 +89,11 @@ docs/        사람용 기록 (사이트엔 안 올라감)
 - cuesheet.html 진행 모드 재생: `PL`, `plCue/plPlay/plStop/plFade`. **자동 재생은 일부러 안 함**(▶를 눌러야 나옴), 다음 큐로 넘겨도 계속 재생. 큐마다 고른 음원은 `cue-pick`. 아이폰은 volume을 못 바꿔 "서서히 끄기"를 숨김. 진행 모드 동안 `fullFrame()`이 허브 iframe을 화면 전체로.
 - offline.html 모두 받아두기: index.html·app.js에서 `?v=`와 `*_V` 숫자를 읽어 같은 주소로 Cache(`SP+'kb-hub-v1'`, sw.js와 같은 이름)에 저장 + 공유본(`kb-staging`) + 음원(`kb-tracks`). 그래서 **`const XXX_V = 숫자` 형식을 바꾸면 안 돼요.** 새 화면을 만들면 `pageList()`에도 추가.
 - mycue.html 내 등장 큐: 정리본 글에서 등장·퇴장·첫 대사·노래를 규칙으로 찾음(`flatten → moves/subjects → build`). 추정이라 빠지거나 틀릴 수 있다고 화면에 적어 둠.
+
+### 노션 연동과 구글 하루 한도 (2026-12-29)
+- UrlFetch는 하루 20,000번(일반 계정, **두 공연 합산**). 영상 페이지를 전부 읽으면 날짜마다 약 2번이라 5분마다 하면 하루 21,000번쯤 → 한도 초과로 연동이 멈췄음(12/29).
+- 그래서 영상은 페이지 `last_edited_time`이 그대로면 건너뜀(`NOTION_VSEEN`), 3시간마다 한 번은 전부 읽음, 버튼(`full=1`)과 올릴 영상이 있을 때는 항상 읽음. 평소 한 번에 약 3번. **5분마다 도는 코드에 노션 요청을 늘릴 때는 하루 횟수를 꼭 계산하기.**
+- 한도를 넘으면 `quota:true`. 허브의 다른 기능(시트·드라이브)은 영향 없음.
 
 ### 큐시트 고치기 (2026-12-29)
 - 대본에서 만든 큐(`build` → `keyed`: `key` 이름표) 위에 시트 `큐시트수정` 탭(section `cues`)의 줄을 얹어요(`apply`). 대본·정리본은 안 바뀜. `?action=cues`로 따로 읽고, 기본 전체 목록에는 안 넣음.
@@ -121,7 +126,7 @@ docs/        사람용 기록 (사이트엔 안 올라감)
 - 노션 연동(5분 트리거 `notionSync`, 설치 `setupNotionSync`; 백업 `setupBackup`):
   - 영상: 노션 "링크 목록" 아래 YYMMDD 토글의 표(제목|링크) + "바로 재생" ↔ 연습영상 탭. 유튜브 ID로 중복 확인. 서로 추가만.
   - 일정: 칸 단위 3방향 병합 — `nid`(노션 페이지), `nsig`(마지막으로 맞춘 값), `mt`(사이트 수정 시각). 칸 종류는 `GET databases/{id}`로 읽어 맞춤(썸데이 장소 rich_text, 킹키 select). 여러 날 일정은 `x`로 보존. 종류=공연/제목 "공연"은 건너뜀. 한 번에 5개 넘게 사라지면 멈춤(안전장치). `mt` 없는 사이트 항목은 노션으로 안 보냄.
-- `CODE_VERSION` = 틀의 sha1 앞 8자 (build.js가 채움). 현재 **b9772ada** (2026-12-29). 그 전 75f832fc.
+- `CODE_VERSION` = 틀의 sha1 앞 8자 (build.js가 채움). 현재 **acfb1c66** (2026-12-29). 그 전 b9772ada.
 
 ## 3. 테스트
 
@@ -131,6 +136,7 @@ node tools/build.js
 node tests/gas-server.js _site/kinkyboots tests/sample-data.json      # :8765
 SEED=someday node tests/gas-server.js _site/someday tests/sample-data.json
 python3 tests/smoke.py
+python3 tests/notion_sync.py   # 노션 요청 수·변경 감지·한도 초과 (서버 스스로, 브라우저 없이)
 python3 tests/cue_edit.py      # 큐시트 고치기 (서버 스스로)
 python3 tests/safety.py        # 덮어쓰기 경고·화면 켜 두기·받아둔 뒤 바뀐 것·❓만 보기 (서버 스스로)
 python3 tests/features.py      # 새 기능 + 오프라인. 서버를 스스로 켜고 꺼요 (8765가 비어 있어야 함)
@@ -146,7 +152,7 @@ python3 tests/features.py      # 새 기능 + 오프라인. 서버를 스스로 
 - **50MB 넘는 음원은 MP3로** — 구글 제한. 사용자가 WAV만 있으면 PC 폴더에 받아 두게 하고, Claude가 320kbps MP3로 바꿔 같은 폴더에 넣어 줌(12/28에 6개 그렇게 함). 원본 WAV 폴더 이름에는 MR·AR을 넣지 않기.
 - **이어듣기 버전 고르기는 기기마다 저장** — 팀마다 쓰는 버전이 달라서.
 - **내 등장 큐는 추정**이라고 화면에 밝힘 — 정리본에 등장·퇴장을 적으면 정확해짐.
-- **노션 연동은 자동 점검에 넣지 않음** — 확인하려면 실제로 동기화가 돌아서.
+- **자동 점검은 노션 연동을 돌리지 않음** — `?action=version`의 `notion`(마지막 결과: at, errors, quota, calls)만 봐요.
 - 녹음·진도 공유·가사 싱크는 12/28 기준 쓴 기록이 없음 → 이쪽 기능은 더 만들지 않기.
 
 ## 5. 앞으로

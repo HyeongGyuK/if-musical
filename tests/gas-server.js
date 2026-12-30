@@ -60,7 +60,10 @@ function ndApi(url,opt){ const method=(opt.method||'get').toLowerCase(); const b
   if((m=url.match(/\/v1\/pages\/([^/?]+)/)) && method==='patch'){ const p=ND[m[1]]; if(!p) return [404,{message:'nf'}]; if(body.archived) p.archived=true; if(body.properties) ndSet(p,body.properties); p.last_edited_time=new Date().toISOString(); return [200,p]; }
   return null; }
 function ndSet(p,pr){ for(const k in (pr||{})){ const v=pr[k]; if(ND_SCHEMA[k] && !(Object.keys(v)[0]===ND_SCHEMA[k])) throw new Error('fake notion: '+k+' expects '+ND_SCHEMA[k]+' got '+Object.keys(v)[0]); if(v.title) p.properties[k]={type:'title',title:v.title.map(x=>({type:'text',text:x.text,plain_text:x.text.content}))}; else if('date' in v) p.properties[k]={type:'date',date:v.date}; else if('select' in v) p.properties[k]={type:'select',select:v.select}; else if(v.rich_text) p.properties[k]={type:'rich_text',rich_text:v.rich_text.map(x=>({type:'text',text:x.text,plain_text:x.text.content}))}; } }
-const UrlFetchApp={fetch:(url,opt)=>{ const m=url.match(/api\.notion\.com\/v1\/blocks\/([^/]+)\/children/); let code=200,body={};
+global.NCALL=0; global.NQUOTA=false; global.PAGE_ET=new Date(Date.now()-86400e3).toISOString();
+const UrlFetchApp={fetch:(url,opt)=>{ global.NCALL++; if(global.NQUOTA) throw new Error('하루에 urlfetch 서비스를 너무 많이 호출했습니다.');
+  if(/\/v1\/pages\/(c2b78c96a60243efaf451c9d2a1848b1|b227901d7355838aa89581f162604373)$/.test(url)) return {getResponseCode:()=>200,getContentText:()=>JSON.stringify({object:'page',last_edited_time:global.PAGE_ET})};
+  const m=url.match(/api\.notion\.com\/v1\/blocks\/([^/]+)\/children/); let code=200,body={};
   { let r; try{ r=ndApi(url,opt||{}); }catch(e){ r=[400,{message:e.message}]; } if(r) return {getResponseCode:()=>r[0],getContentText:()=>JSON.stringify(r[1])}; }
   const id=m&&((m[1]==='c2b78c96a60243efaf451c9d2a1848b1'||m[1]==='b227901d7355838aa89581f162604373')?'page':m[1]);
   if(!m||!NB[id]){code=404;body={message:'not found'};}
@@ -91,6 +94,8 @@ http.createServer((req,res)=>{const u=new URL(req.url,'http://x');
  const cors={'Access-Control-Allow-Origin':'*','Content-Type':'application/json'};
  if(u.pathname==='/__notiondb'){ res.writeHead(200,{...cors,'Content-Type':'application/json'}); return res.end(JSON.stringify(Object.values(ND))); }
  if(u.pathname==='/__notiondb_edit'){ const q=Object.fromEntries(u.searchParams); const p=ND[q.id]; if(q.archive) p.archived=true; if(q.title) p.properties['일정']={type:'title',title:ntitle(q.title).title}; if(q.place&&p) p.properties['장소']={type:'select',select:{name:q.place}}; if(q.new) ndPage(q.new,q.date,null,q.place||null,'정규 연습'); p&&(p.last_edited_time=new Date().toISOString()); res.writeHead(200,{...cors}); return res.end('ok'); }
+ if(u.pathname==='/__fetch'){ if(u.searchParams.has('quota')) global.NQUOTA=u.searchParams.get('quota')==='1'; if(u.searchParams.has('et')) global.PAGE_ET=new Date(Date.now()-(+u.searchParams.get('et'))*1000).toISOString(); const n=global.NCALL; global.NCALL=0; res.writeHead(200,cors); return res.end(String(n)); }   // 노션 요청 수 세기 · 한도 초과 흉내 · 페이지 수정 시각
+ if(u.pathname==='/__props'){ const k=u.searchParams.get('k'); if(u.searchParams.has('v')) props[k]=u.searchParams.get('v'); res.writeHead(200,cors); return res.end(props[k]||''); }
  if(u.pathname==='/__notion'){ res.writeHead(200,{...cors,'Content-Type':'application/json'}); return res.end(JSON.stringify(NB)); }
  if(u.pathname==='/__flaky'){ global.FLAKY=+u.searchParams.get('n'); global.BUSYN=+(u.searchParams.get('busy')||0); res.writeHead(200,cors); return res.end('ok'); }
  if(u.pathname==='/api' && global.FLAKY>0){ global.FLAKY--; res.writeHead(200,{...cors,'Content-Type':'text/html'}); return res.end('<html><body>Service invoked too many times for one day</body></html>'); }

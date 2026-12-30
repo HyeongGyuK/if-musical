@@ -13,6 +13,8 @@ python3 tests/smoke.py                                           # 다른 창에
 
 새 기능(이어듣기·모두 받아두기·큐시트 MR·내 등장 큐)과 오프라인 확인: `python3 tests/features.py` — 서버를 스스로 켜고 꺼요 (위의 서버는 먼저 끄기).
 
+노션 연동 확인: `python3 tests/notion_sync.py` (서버를 스스로 켜고 꺼요).
+
 큐시트 고치기 확인: `python3 tests/cue_edit.py` (서버를 스스로 켜고 꺼요).
 
 사고 막는 장치 확인: `python3 tests/safety.py` (서버를 스스로 켜고 꺼요).

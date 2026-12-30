@@ -835,8 +835,9 @@ function editDialog(sec, item, def) {
 async function notionSyncNow(quiet) {
   try {
     if (!quiet) notice('🔄 노션과 맞추는 중…');
-    const r = await (await fetch(API + '?action=notionSync')).json();
-    if (r.skipped) { if (!quiet) notice('노션 연동: ' + r.skipped); }
+    const r = await (await fetch(API + '?action=notionSync' + (quiet ? '' : '&full=1'))).json();
+    if (r.quota || (r.errors || []).some(x => /urlfetch/i.test(x))) { if (!quiet) notice('⏸ 노션 연동이 잠시 쉬고 있어요. 구글의 하루 요청 한도를 다 써서 그래요. 24시간 안에 저절로 다시 되고, 허브에 올린 내용은 그대로 있어요.'); }
+    else if (r.skipped) { if (!quiet) notice('노션 연동: ' + r.skipped); }
     else {
       await load();
       const sc = r.schedule || {}, sIn = (sc.imported || 0) + (sc.pulled || 0) + (sc.deleted || 0), sOut = (sc.created || 0) + (sc.pushed || 0) + (sc.archived || 0);

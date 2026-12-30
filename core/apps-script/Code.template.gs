@@ -48,7 +48,7 @@ const VOICE_HEAD = ['key', 'who', 'team', 'role', 'text', 'scene', 'fileId', 'mi
 function doGet(e) {
   const p = e.parameter || {};
   if (p.action === 'cues') return out_({ cues: read_('cues').rows.map(function (r) { return { id: r.id, data: r.data }; }) });   // 큐시트에서 고친 내용만
-  if (p.action === 'version') return out_({ version: CODE_VERSION, show: SHOW_NAME });
+  if (p.action === 'version') return out_({ version: CODE_VERSION, show: SHOW_NAME, notion: notionLast_() });
   if (p.action === 'voiceList') return out_(voiceList_());
   if (p.action === 'voiceGet') return out_(voiceGet_(p.id));
   if (p.action === 'tracks') return out_(trackList_(p.fresh === '1'));
@@ -56,7 +56,7 @@ function doGet(e) {
   if (p.action === 'syncList') return out_(syncList_());
   if (p.action === 'trash') return out_(trashList_());
   if (p.action === 'stagingMeta') return out_(stagingMeta_());
-  if (p.action === 'notionSync') return out_(notionSync());
+  if (p.action === 'notionSync') return out_(notionSync(p.full === '1'));   // full: 사이트의 "노션과 맞추기" 버튼 (바뀐 게 없어 보여도 전부 읽기)
   if (p.action === 'progress') return out_(progressList_());
   if (p.action === 'stagingGet') return out_(stagingGet_());
   if (p.action === 'changelog') return out_(logList_(Number(p.n) || 300));
@@ -600,7 +600,9 @@ function setupNotionSync() {
   Logger.log(JSON.stringify(notionSync()));
 }
 
+let NOTION_CALLS = 0;   // 이번에 노션에 보낸 요청 수
 function notion_(method, path, body) {
+  NOTION_CALLS++;
   const token = PropertiesService.getScriptProperties().getProperty('NOTION_TOKEN');
   const res = UrlFetchApp.fetch('https://api.notion.com/v1/' + path, {
     method: method, muteHttpExceptions: true, contentType: 'application/json',
@@ -679,17 +681,37 @@ function archived_() {
   try { const r = read_('settings').rows[0]; return !!(r && String(r.data.archived || '').trim() === '보관 중'); } catch (e) { return false; }
 }
 const ARCHIVE_OPEN = ['archive', 'feedback', 'settings'];   // 보관 중에도 쓸 수 있는 탭 (공연 기록·건의함·기본정보)
-function notionSync() {
+// 구글은 외부 요청(UrlFetch)을 하루 20,000번까지만 허용해요 (일반 계정, 두 공연 합쳐서).
+// 영상 페이지를 전부 읽으면 날짜마다 2번씩 요청해서, 5분마다 하면 한도를 넘어요.
+// 그래서 페이지의 "마지막 수정 시각"이 그대로면 건너뛰고, 혹시 놓친 게 있을까 봐 3시간마다 한 번은 전부 읽어요.
+const NOTION_FULL_MS = 3 * 36e5;
+const isQuota_ = m => /urlfetch|too many times/i.test(String(m || ''));
+function notionLast_() {   // 마지막으로 맞춘 결과 (매일 점검용. 노션에 요청하지 않아요)
+  const P = PropertiesService.getScriptProperties();
+  if (!P.getProperty('NOTION_TOKEN')) return null;
+  let j = {}; try { j = JSON.parse(P.getProperty('NOTION_LAST') || '{}'); } catch (e) {}
+  return { at: j.at || 0, errors: j.errors || 0, quota: !!j.quota, calls: j.calls || 0 };
+}
+function notionSync(full) {   // 5분 예약 실행은 다른 값을 넘겨서 full === true 일 때만 전부 읽어요
   if (archived_()) return { skipped: '기록 보관 중이라 노션과 맞추지 않아요.' };
   if (!PropertiesService.getScriptProperties().getProperty('NOTION_TOKEN')) return { skipped: '노션 연동이 설정되지 않았어요.' };
   const cache = CacheService.getScriptCache();
   if (cache.get('notionSyncRunning')) return { skipped: '이미 맞추는 중이에요.' };
   cache.put('notionSyncRunning', '1', 120);
-  const res = { added: 0, pushed: 0, errors: [] };
+  const res = { added: 0, pushed: 0, errors: [] }, P = PropertiesService.getScriptProperties();
+  NOTION_CALLS = 0;
   try {
+    const V = read_('videos').rows, vkeys = {};
+    const waiting = V.some(function (r) { return r.data.web === '1' && r.data.notion !== '1' && r.data.url; });   // 노션에 올릴 영상이 있으면 꼭 읽어요
+    let prev = null; try { prev = JSON.parse(P.getProperty('NOTION_VSEEN') || 'null'); } catch (e) {}
+    let et = ''; try { et = notion_('get', 'pages/' + NOTION_VIDEO_PAGE).last_edited_time || ''; } catch (e) { if (isQuota_(e.message)) throw e; }
+    const at = Date.now();
+    // (수정 시각을 못 읽으면 30분에 한 번만 전부 읽어요)
+    const same = prev && (et ? prev.et === et && at - prev.at < NOTION_FULL_MS : at - prev.at < 18e5);
+    if (full !== true && !waiting && same) res.same = true;
+    else {
     let N = notionRead_();
     const nkeys = {}; N.items.forEach(function (x) { nkeys[x.key] = 1; });
-    const V = read_('videos').rows, vkeys = {};
     V.forEach(function (r) { vkeys[vkey_(r.data.url)] = 1; });
     // 노션 → 사이트
     const add = N.items.filter(function (x, i, a) { return !vkeys[x.key] && a.findIndex(function (y) { return y.key === x.key; }) === i; });
@@ -706,12 +728,17 @@ function notionSync() {
     V.filter(function (r) { return r.data.web === '1' && r.data.notion !== '1' && nkeys[vkey_(r.data.url)]; }).forEach(function (r) {
       lockDo_(function () { save_('videos', r.id, Object.assign({}, r.data, { notion: '1' })); });
     });
+    // 노션 시각은 분 단위라, 방금(1분 30초 안) 고친 페이지는 다음에 한 번 더 읽어요
+    if (!res.errors.length) P.setProperty('NOTION_VSEEN', JSON.stringify({ et: !res.pushed && at - new Date(et).getTime() > 90000 ? et : '', at: at }));
+    }
   } catch (e) { res.errors.push(e.message); }
   // 일정 (영상과 따로: 한쪽이 실패해도 다른 쪽은 맞춰요)
   try { res.schedule = schedSync_(); res.errors = res.errors.concat(res.schedule.errors); delete res.schedule.errors; }
   catch (e) { res.errors.push('일정: ' + e.message); }
   finally {
-    PropertiesService.getScriptProperties().setProperty('NOTION_LAST', JSON.stringify({ at: Date.now(), added: res.added, pushed: res.pushed, schedule: res.schedule || null, errors: res.errors.length }));
+    res.calls = NOTION_CALLS;
+    if (res.errors.some(isQuota_)) { res.quota = true; res.errors = ['구글의 하루 요청 한도를 다 써서 노션 연동이 잠시 쉬고 있어요. 24시간 안에 저절로 다시 돼요']; }
+    P.setProperty('NOTION_LAST', JSON.stringify({ calls: res.calls, quota: !!res.quota, at: Date.now(), added: res.added, pushed: res.pushed, schedule: res.schedule || null, errors: res.errors.length }));
     cache.remove('notionSyncRunning');
   }
   return res;

@@ -50,8 +50,14 @@ async function checkShow(dir) {
   let up = true;
   await part('Apps Script가 응답하지 않아요', async () => {
     up = false;
-    const have = (await get(API + '?action=version', true)).version, want = (await get(base + 'apps-script/version.json', true)).version; up = true;
+    const info = await get(API + '?action=version', true), have = info.version, want = (await get(base + 'apps-script/version.json', true)).version; up = true;
     if (have !== want) no(`${name}: Apps Script가 예전 버전이에요 (지금 ${have || '?'}, 최신 ${want}) — 허브의 Apps Script 업데이트 안내를 따라 주세요`); else ok(`Apps Script ${have}`);
+    // 노션 연동: 마지막 결과만 봐요 (점검 때문에 연동을 돌리지는 않아요)
+    const n = info.notion;
+    if (n && n.quota) no(`${name}: 구글의 하루 요청 한도를 다 써서 노션 연동이 쉬고 있어요 — 24시간 안에 저절로 풀려요. 자꾸 나오면 확인이 필요해요`);
+    else if (n && Date.now() - n.at > 3 * 36e5) no(`${name}: 노션 연동이 ${n.at ? Math.round((Date.now() - n.at) / 36e5) + '시간째' : ''} 돌지 않았어요 — Apps Script의 트리거를 확인해 주세요`);
+    else if (n && n.errors) no(`${name}: 노션 연동에 문제가 ${n.errors}개 있어요 — 허브 연습영상의 "노션과 맞추기"를 눌러 내용을 확인해 주세요`);
+    else if (n) ok(`노션 연동 (마지막 ${Math.round((Date.now() - n.at) / 6e4)}분 전, 요청 ${n.calls}번)`);
   });
   if (!up) return;
   await part('시트를 읽지 못했어요', async () => {

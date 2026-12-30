@@ -4,7 +4,7 @@ name: 매일 점검
 
 on:
   schedule:
-    - cron: '17 23 * * *'   # 한국 시간 아침 8시 17분 (GitHub이 바쁘면 늦어질 수 있어요)
+    - cron: '37 16 * * *'   # 한국 시간 새벽 1시 37분. GitHub 예약 실행은 5시간 넘게 늦기도 해서(12/29) 아침 전에 끝나게 일찍 걸어 둬요
   workflow_dispatch: {}
 
 permissions:
