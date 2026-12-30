@@ -13,7 +13,7 @@
 | 정리본 | 팀 공유본 12/18 | **공유본 없음** → 파일(11/25) 사용 |
 | 공연 시작 시간 · 콜타임 | 비어 있음 | 비어 있음 |
 
-버전: `app.js?v=47`, `hublib.js?v=6`, MUSIC_V 11, CUES_V 8, MYCUE_V 6, OFFLINE_V 7, STAGING_V 3, PRACTICE_V 21, Apps Script **380f20c0** (12/30 무대전환 탭 추가 — 두 공연 재배포 필요. `?action=version`으로 됐는지 확인. 그 전 acfb1c66).
+버전: `app.js?v=48`, `hublib.js?v=6`, MUSIC_V 12, CUES_V 8, MYCUE_V 6, OFFLINE_V 7, STAGING_V 3, PRACTICE_V 21, Apps Script **380f20c0** (12/30 무대전환 탭 추가 — 두 공연 재배포 필요. `?action=version`으로 됐는지 확인. 그 전 acfb1c66).
 
 **남은 확인 (사용자가 직접 할 일 — 물어보고 이어 가기)**
 1. 공연장에서 쓸 실제 기기로: 홈 → 📥 모두 받아두기 → 비행기 모드 → 큐시트 진행 모드에서 MR 재생. 1/9 전까지. *실제 아이폰에서는 아직 확인 못 함* (이어듣기 중 화면을 꺼도 다음 곡으로 넘어가는지도).
@@ -86,6 +86,7 @@ docs/        사람용 기록 (사이트엔 안 올라감)
 - `files.flow()`: 전체 파일이 있으면 `8-1` 같은 조각은 이어듣기에서 뺌.
 - 이어듣기 버전 고르기: `mSkip`(기기 저장, `종류|파일이름`)에 있는 파일은 이어듣기에서 뺌. 파일이 여럿인 넘버만 목록에 나옴(`multi()`).
 - music.html 이어듣기: `Q`(on, kind, act, list, i, loop), `queueStart/queuePlay/queueStep/queueFollow`. 다음 곡은 미리 받고, 못 받은 곡은 건너뜀. BGM·효과음(넘버 0)은 이어듣기에 안 들어감.
+- music.html 구간 선택(2026-12-30): 아래 재생 막대에서 끌어 옮기기(`sSeek`), `SEC{a,b}` 구간 반복(1초 이상, 곡이 바뀌면 풀림, 저장 안 함), 이어듣기 곡 고르기(`qSel`). 구간 반복 중에는 이어듣기도 다음 곡으로 안 넘어감. 타이밍 편집(`DV.tap`) 중에는 막대를 숨김.
 - cuesheet.html 진행 모드 재생: `PL`, `plCue/plPlay/plStop/plFade`. **자동 재생은 일부러 안 함**(▶를 눌러야 나옴), 다음 큐로 넘겨도 계속 재생. 큐마다 고른 음원은 `cue-pick`. 아이폰은 volume을 못 바꿔 "서서히 끄기"를 숨김. 진행 모드 동안 `fullFrame()`이 허브 iframe을 화면 전체로.
 - offline.html 모두 받아두기: index.html·app.js에서 `?v=`와 `*_V` 숫자를 읽어 같은 주소로 Cache(`SP+'kb-hub-v1'`, sw.js와 같은 이름)에 저장 + 공유본(`kb-staging`) + 음원(`kb-tracks`). 그래서 **`const XXX_V = 숫자` 형식을 바꾸면 안 돼요.** 새 화면을 만들면 `pageList()`에도 추가.
 - mycue.html 내 등장 큐: 정리본 글에서 등장·퇴장·첫 대사·노래를 규칙으로 찾음(`flatten → moves/subjects → build`). 추정이라 빠지거나 틀릴 수 있다고 화면에 적어 둠.

@@ -71,7 +71,13 @@ button,select,input{font:inherit;color:inherit}
 .pg .no{position:absolute;top:6px;left:8px;font-size:11px;color:#999}
 .tapbox{border:1px dashed #c4b5fd;background:#faf5ff;border-radius:12px;padding:10px;margin:8px 0}
 .tap{display:block;width:100%;padding:16px;border:0;border-radius:12px;background:var(--violet);color:#fff;font-size:17px;font-weight:700;cursor:pointer;margin-top:8px}
-.mini{position:fixed;left:0;right:0;bottom:0;z-index:9;background:#111;color:#fff;padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center}
+.mini{position:fixed;left:0;right:0;bottom:0;z-index:9;background:#111;color:#fff;padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.mini .r2{flex-basis:100%;display:flex;gap:8px;align-items:center;font-size:12px;color:#ccc;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.mini .sk{position:relative;flex:1;min-width:120px;height:28px;display:flex;align-items:center}.mini .sk input{width:100%;margin:0;position:relative;accent-color:var(--gold);height:28px}
+.mini .sk i{position:absolute;top:5px;height:18px;background:#c9a45c66;border-radius:4px;pointer-events:none}
+.mini .sb{border:1px solid #555;background:#222;color:#fff;border-radius:9px;min-height:36px;padding:0 11px;font-size:13px;cursor:pointer}.mini .sb.on{background:var(--gold);color:#111;border-color:var(--gold);font-weight:700}
+.mini select{flex:1;min-width:140px;max-width:100%;height:36px;background:#222;color:#fff;border:1px solid #555;border-radius:9px;font-size:13px}
+body.playing{padding-bottom:210px}
 .mini b{font-size:14px}.mini small{color:#bbb;display:block;font-size:12px}
 .mini .pp{width:38px;height:38px;border-radius:50%;border:0;background:#fff;color:#111;font-size:15px;flex:none;cursor:pointer}
 .mini .x{border:0;background:none;color:#aaa;font-size:20px;cursor:pointer}
@@ -159,6 +165,9 @@ button,select,input{font:inherit;color:inherit}
   <div style="flex:1;min-width:0;cursor:pointer" id="miniOpen"><b id="miniT"></b><small id="miniS"></small></div>
   <button class="q hidden" id="qPrev" aria-label="이전 곡">⏮</button><button class="q hidden" id="qNext" aria-label="다음 곡">⏭</button><button class="q hidden" id="qLoop" aria-label="전체 반복" aria-pressed="false">🔁</button>
   <button class="x" id="miniX" aria-label="닫기">✕</button>
+  <div class="r2"><span id="sNow">0:00</span><div class="sk"><i id="sMark" class="hidden"></i><input type="range" id="sSeek" min="0" max="1000" value="0" aria-label="재생 위치 (끌어서 옮기기)"></div><span id="sEnd">0:00</span></div>
+  <div class="r2"><button class="sb" id="sBack" aria-label="5초 뒤로">−5초</button><button class="sb" id="sFwd" aria-label="5초 앞으로">+5초</button><button class="sb" id="secA">구간 시작</button><button class="sb" id="secB">구간 끝</button><button class="sb hidden" id="secX">✕ 구간 풀기</button><select id="qSel" class="hidden" aria-label="이어듣기에서 곡 고르기"></select></div>
+  <div class="r2 hidden" id="secFine"><span id="secT"></span><span id="fineA">시작 <button class="sb" data-fine="a,-1" aria-label="구간 시작 1초 앞으로 당기기">−1</button> <button class="sb" data-fine="a,1" aria-label="구간 시작 1초 뒤로 미루기">+1</button></span><span id="fineB">끝 <button class="sb" data-fine="b,-1" aria-label="구간 끝 1초 앞으로 당기기">−1</button> <button class="sb" data-fine="b,1" aria-label="구간 끝 1초 뒤로 미루기">+1</button></span></div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -340,6 +349,7 @@ function queueFollow(f) {
   Q.busy++; if (j >= 0) Q.i = j; else Q.on = false;
 }
 A.addEventListener('ended', () => {
+  if (secOn()) { A.currentTime = SEC.a; A.play().catch(() => {}); return; }
   if (!Q.on || P.loading || !P.src || A.src !== P.src || DV.tap) return;
   const j = queueNextIndex(1);
   if (j >= 0) queuePlay(j); else { queueOff(); toast('✅ 끝까지 다 들었어요'); }
@@ -365,10 +375,51 @@ function mediaInfo() {
   try {
     navigator.mediaSession.metadata = new MediaMetadata({ title: x ? `${code(P.n)} ${x.t}` : P.file.label, artist: `${SHOW.name || ''} ${P.kind.toUpperCase()}`, album: Q.on ? `이어듣기 ${Q.i + 1} / ${Q.list.length}` : '' });
     navigator.mediaSession.setActionHandler('previoustrack', Q.on ? () => queueStep(-1) : null);
+    navigator.mediaSession.setActionHandler('seekto', e => seekTo(e.seekTime));
     navigator.mediaSession.setActionHandler('nexttrack', Q.on ? () => queueStep(1) : null);
   } catch (e) {}
 }
-A.addEventListener('timeupdate', () => { tick(); });
+A.addEventListener('timeupdate', () => { if (secOn() && A.currentTime >= SEC.b) A.currentTime = SEC.a; tick(); });
+A.addEventListener('seeked', () => tick());
+
+// ── 구간 선택: 막대를 끌어 옮기고, 시작·끝을 찍으면 그 사이만 반복 (모든 MR·AR). 다른 곡으로 넘어가면 풀려요 ──
+const SEC = { id: '', a: null, b: null, drag: false };
+const secOn = () => SEC.a != null && SEC.b != null && P.file && SEC.id === P.file.id && !DV.tap;
+const ready = () => P.file && !P.loading && isFinite(A.duration) && A.src === P.src;
+function secUI() {
+  if (P.file && SEC.id !== P.file.id) Object.assign(SEC, { id: P.file.id, a: null, b: null });
+  const { a, b } = SEC, d = ready() ? A.duration : 0, any = a != null || b != null;
+  el('secA').textContent = a != null ? `시작 ${mmss(a)}` : '구간 시작'; el('secA').classList.toggle('on', a != null);
+  el('secB').textContent = b != null ? `끝 ${mmss(b)}` : '구간 끝'; el('secB').classList.toggle('on', b != null);
+  el('secX').classList.toggle('hidden', !any); el('secFine').classList.toggle('hidden', !any); el('fineB').classList.toggle('hidden', b == null);
+  el('secT').textContent = b != null ? '🔁 이 구간만 반복 중' : '끝낼 곳에서 [구간 끝]을 누르세요';
+  const m = el('sMark'); m.classList.toggle('hidden', !any || !d); if (any && d) { m.style.left = a / d * 100 + '%'; m.style.width = Math.max(.6, ((b ?? a) - a) / d * 100) + '%'; }
+}
+el('secA').onclick = () => { if (!ready()) return; SEC.a = Math.min(A.currentTime, A.duration - 1.2); if (SEC.b != null && SEC.b < SEC.a + 1) SEC.b = null; secUI(); };
+el('secB').onclick = () => {
+  if (!ready()) return; const a = SEC.a ?? 0, b = Math.min(A.currentTime, A.duration - 0.2);
+  if (b < a + 1) return toast('구간 끝은 시작보다 1초 이상 뒤여야 해요');
+  SEC.a = a; SEC.b = b; A.currentTime = a; if (A.paused) A.play().catch(() => {}); secUI(); tick();
+};
+el('secX').onclick = () => { SEC.a = SEC.b = null; secUI(); };
+el('secFine').onclick = e => {
+  const t = e.target.closest('[data-fine]'); if (!t || !ready()) return; const [k, v] = t.dataset.fine.split(',');
+  if (k === 'a') { SEC.a = Math.max(0, Math.min(SEC.a + +v, (SEC.b ?? A.duration - 0.2) - 1)); A.currentTime = SEC.a; }   // 바뀐 시작부터 바로 들려줘요
+  else { SEC.b = Math.max(SEC.a + 1, Math.min(SEC.b + +v, A.duration - 0.2)); A.currentTime = Math.max(SEC.a, SEC.b - 3); }   // 바뀐 끝 앞 3초부터
+  secUI(); tick();
+};
+const seekTo = t => { if (ready()) { A.currentTime = Math.max(0, Math.min(t, A.duration - 0.2)); tick(); } };
+el('sBack').onclick = () => seekTo(A.currentTime - 5); el('sFwd').onclick = () => seekTo(A.currentTime + 5);
+el('sSeek').oninput = () => { SEC.drag = true; if (ready()) el('sNow').textContent = mmss(el('sSeek').value / 1000 * A.duration); };
+el('sSeek').onchange = () => { SEC.drag = false; if (ready()) seekTo(el('sSeek').value / 1000 * A.duration); };
+el('qSel').onchange = () => { if (Q.on) queuePlay(+el('qSel').value); };
+let selKey = '';
+function selUI() {
+  el('qSel').classList.toggle('hidden', !Q.on); if (!Q.on) { selKey = ''; return; }
+  const k = Q.list.map(x => x.f.id).join();
+  if (k !== selKey) { selKey = k; el('qSel').innerHTML = Q.list.map((x, i) => `<option value="${i}">${i + 1}. ${esc(x.f.title || (numOf(x.n) || {}).t || x.f.label)}</option>`).join(''); }
+  el('qSel').value = Q.i;
+}
 A.addEventListener('play', ui); A.addEventListener('pause', ui); A.addEventListener('ended', ui);
 
 // ── 목록 화면 ──
@@ -603,14 +654,15 @@ function tick() {
     if (isFinite(d)) { el('seek').value = Math.round(c / d * 1000); el('tm').textContent = `${mmss(c)} / ${mmss(d)}`; }
     if (DV.times && el('follow').checked && !DV.tap) { let pg = 0; for (const [p, s] of DV.times) if (s <= c + 0.05) pg = Math.max(pg, p); if (pg !== DV.cur) goPage(pg); }
   }
+  if (!SEC.drag) { const r = ready(); el('sSeek').value = r ? Math.round(c / d * 1000) : 0; el('sNow').textContent = mmss(r ? c : 0); el('sEnd').textContent = mmss(r ? d : 0); }
   if (isFinite(d)) el('miniBar').style.width = (c / d * 100) + '%';
 }
 function ui() {
   const playing = P.file && !A.paused;
   // 미니 플레이어
   const x = numOf(P.n);
-  el('mini').classList.toggle('hidden', !P.file || (!Q.on && !el('detailView').classList.contains('hidden') && P.n === DV.n));
-  queueUI();
+  el('mini').classList.toggle('hidden', !P.file || !!DV.tap); document.body.classList.toggle('playing', !!P.file && !DV.tap);
+  queueUI(); secUI(); selUI(); tick();
   if (P.file && !x) { el('miniT').textContent = P.file.title || P.file.label || '기타 음원'; el('miniS').textContent = P.loading ? '받는 중…' : `${P.kind.toUpperCase()} · ${playing ? '재생 중' : '일시정지'}`; }
   if (P.file && x) { el('miniT').textContent = P.file.title ? `${code(P.n)} ${P.file.title}` : `${code(P.n)} ${x.t}`; el('miniS').textContent = P.loading ? '받는 중…' : `${P.file.part ? P.n + '-' + P.file.part + ' ' : ''}${P.kind.toUpperCase()} · ${Q.on ? `${Q.i + 1}/${Q.list.length} · ` : ''}${playing ? '재생 중' : '일시정지'}`; }
   el('miniPP').textContent = playing ? '⏸' : '▶';

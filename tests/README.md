@@ -44,3 +44,5 @@ python3 tests/smoke.py                                           # 다른 창에
 무대전환표 확인: `python3 tests/shift.py` (서버를 스스로 켜고 꺼요).
 
 공연본 MR 확인: `python3 tests/showcut.py` (서버를 스스로 켜고 꺼요).
+
+구간 선택 확인: `python3 tests/section.py` (서버를 스스로 켜고 꺼요).
