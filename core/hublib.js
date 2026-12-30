@@ -108,9 +108,9 @@ const files = {
   },
   index() {
     const by = {}, no = t => t.kind === 'mr' ? showNo(t.name) : null, bare = t => String(t.name).normalize('NFC').replace(/\.\w+$/, '');
-    // 공연본이 있으면 그 곡의 기본 MR은 공연본. 예전 MR과 똑같은 파일이면 하나만 보여요 (받아둔 음원·악보 타이밍이 이어지게 예전 id를 써요)
-    const same = (a, b) => b.kind === 'mr' && !no(b) && trackNum(a.name) && trackNum(a.name) === trackNum(b.name) && +a.size > 0 && +a.size === +b.size, gone = new Set();
-    const all = this.list.map(t => { if (!no(t)) return t; const o = this.list.find(b => same(t, b) && !gone.has(b.id)); if (!o) return t; gone.add(o.id); return { ...t, id: o.id }; }).filter(t => no(t) || !gone.has(t.id));
+    // 공연본이 있으면 그 곡의 기본 MR은 공연본. 예전 MR과 똑같은 소리면 하나만 보여요 (전달할 때 붙는 출처 정보 때문에 5KB쯤 클 수 있어요. 받아둔 음원·악보 타이밍이 이어지게 예전 id를 써요)
+    const same = (a, b) => b.kind === 'mr' && !no(b) && trackNum(a.name) && trackNum(a.name) === trackNum(b.name) && +b.size > 0 && +a.size >= +b.size && +a.size - +b.size < 8192, gone = new Set();
+    const all = this.list.map(t => { if (!no(t)) return t; const o = this.list.find(b => same(t, b) && !gone.has(b.id)); if (!o) return t; gone.add(o.id); return { ...t, id: o.id, size: o.size }; }).filter(t => no(t) || !gone.has(t.id));
     const order = (a, b) => { const x = no(a), y = no(b); return x && y ? x[0] - y[0] || x[1] - y[1] || bare(a).localeCompare(bare(b), 'ko', { numeric: true }) : x ? -1 : y ? 1 : 0; };
     // 같은 넘버에 파일이 여럿이면(보드카 두 버전, 칵테일 사랑 느린·빠른 …) 첫 번째가 기본, 나머지는 추가 버튼
     all.sort((a, b) => order(a, b) || String(a.name).localeCompare(String(b.name), 'ko', { numeric: true })).forEach(t => {

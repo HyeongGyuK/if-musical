@@ -12,8 +12,8 @@ fails = []
 def check(name, ok, info=''):
     print('  ' + ('✅' if ok else '❌'), name, info)
     if not ok: fails.append(name)
-OLD = {'1. Price.wav': 900, '6. Step One.wav': 1010, '8. wrong guys (전체).wav': 920, '12. corner.wav': 930}   # 이름: 크기
-NEW = {'1. 공연본 01-1 Theme.wav': 1001, '1. 공연본 01-2 Price 2.wav': 1002, '0. 공연본 03 Reprise.wav': 1003, '4. 공연본 05 Lola.wav': 1004, '6. 공연본 08 Step One (가).wav': 1010, '6. 공연본 08 Step One (나).wav': 1011,
+OLD = {'1. Price.wav': 9000, '6. Step One.wav': 1010, '8. wrong guys (전체).wav': 920, '12. corner.wav': 5000}   # 이름: 크기
+NEW = {'1. 공연본 01-1 Theme.wav': 1001, '1. 공연본 01-2 Price 2.wav': 1002, '0. 공연본 03 Reprise.wav': 1003, '4. 공연본 05 Lola.wav': 1004, '6. 공연본 08 Step One (가).wav': 1015, '6. 공연본 08 Step One (나).wav': 3000,
        '0. 공연본 10 전환.wav': 1012, '0. 공연본 14 Overture.wav': 1013, '12. 공연본 16 Corner.wav': 1014}
 with sync_playwright() as pw:
     tmp = tempfile.mkdtemp()
