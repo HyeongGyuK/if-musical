@@ -6,7 +6,7 @@
 <title>🎼 음악</title>
 <script src="show.js"></script>
 <script src="config.js"></script>
-<script src="hublib.js?v=7"></script>
+<script src="hublib.js?v=8"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <style>
 :root{--ink:#1d1d1f;--sub:#6e6e73;--line:#e5e5ea;--bg:#f5f5f7;--card:#fff;--gold:#b08d3c;--goldbg:#fbf6ea;--violet:#7c3aed;--blue:#1c7ed6}
@@ -78,6 +78,7 @@ button,select,input{font:inherit;color:inherit}
 .mini .sb{border:1px solid #555;background:#222;color:#fff;border-radius:9px;min-height:36px;padding:0 11px;font-size:13px;cursor:pointer}.mini .sb.on{background:var(--gold);color:#111;border-color:var(--gold);font-weight:700}
 .mini select{flex:1;min-width:140px;max-width:100%;height:36px;background:#222;color:#fff;border:1px solid #555;border-radius:9px;font-size:13px}
 #clipDlg{border:0;border-radius:18px;padding:18px;width:min(400px,calc(100vw - 24px));color:var(--ink)}#clipDlg::backdrop{background:#0008}#clipDlg h2{font-size:17px;margin:0 0 6px}#clipDlg label{display:block;font-size:13px;color:var(--sub);margin-top:10px}#clipDlg input{display:block;width:100%;margin-top:4px;border:1px solid var(--line);border-radius:11px;padding:9px 11px;font-size:16px}#clipDlg .acts{display:flex;gap:8px;margin-top:15px}#clipDlg .acts i{flex:1}#clipDlg .err{color:#c0392b;font-size:13px;margin:8px 0 0;min-height:1em}
+#clipDlg{max-height:86vh;overflow-y:auto}#clipDlg .vs{display:block;margin-top:14px;font-size:14px}#clipDlg .vl{display:flex;align-items:center;gap:8px;margin-top:6px}#clipDlg .vl span{flex:none;width:32px;font-weight:700;color:var(--ink)}#clipDlg select{flex:1;min-width:0;border:1px solid var(--line);border-radius:11px;padding:8px 10px;font-size:15px;background:#fff;color:var(--ink)}#clipDlg .vl.no select{border-color:#e0a100;background:#fffaf0}
 body.playing{padding-bottom:260px}body.playing .toast{bottom:auto;top:16px}
 .mini b{font-size:14px}.mini small{color:#bbb;display:block;font-size:12px}
 .mini .pp{width:38px;height:38px;border-radius:50%;border:0;background:#fff;color:#111;font-size:15px;flex:none;cursor:pointer}
@@ -422,8 +423,8 @@ function clipUI() {
   const h = L.length ? '<span>저장된 구간</span>' + L.map(c => `<button class="sb${now === c ? ' on' : ''}" data-clip="${esc(c.id)}">🔁 ${esc(c.data.title)} ${mmss(+c.data.a)}</button>`).join('') : '';
   if (h !== clipHtml) { clipHtml = h; el('clipRow').innerHTML = h; el('clipRow').classList.toggle('hidden', !h); }
 }
-const clipsFrom = items => { CLIPS = (items || []).filter(i => i.section === 'clips'); };
-function clipKeep(list) { CLIPS = list; try { const c = JSON.parse(localStorage.getItem(SP + 'hub-cache') || '[]').filter(i => i.section !== 'clips'); localStorage.setItem(SP + 'hub-cache', JSON.stringify([...c, ...list])); } catch (e) {} if (hub.items) hub.items = [...hub.items.filter(i => i.section !== 'clips'), ...list]; secUI(); }
+const clipsFrom = items => { CLIPS = (items || []).filter(i => i.section === 'clips' && i.data.type !== '팀'); };
+function clipKeep(list) { CLIPS = list; try { const c = JSON.parse(localStorage.getItem(SP + 'hub-cache') || '[]').filter(i => i.section !== 'clips' || i.data.type === '팀'); localStorage.setItem(SP + 'hub-cache', JSON.stringify([...c, ...list])); } catch (e) {} if (hub.items) hub.items = [...hub.items.filter(i => i.section !== 'clips' || i.data.type === '팀'), ...list]; secUI(); }
 el('clipRow').onclick = e => { const b = e.target.closest('[data-clip]'), c = b && CLIPS.find(x => x.id === b.dataset.clip); if (!c || !ready()) return; SEC.b = Math.min(+c.data.b, A.duration - 0.2); SEC.a = Math.max(0, Math.min(+c.data.a, SEC.b - 1)); A.currentTime = SEC.a; if (A.paused) A.play().catch(() => {}); secUI(); tick(); };
 el('clipSave').onclick = () => {
   if (!P.file || SEC.b == null) return; const f = P.file, old = clipNow(), a = SEC.a, b = SEC.b, who = myName();
@@ -466,7 +467,7 @@ function renderShow() {
   const L = files.show.filter(f => !act || f.act === act); el('showSet').classList.toggle('hidden', !files.show.length && !VIEWSHOW);
   el('showCnt').textContent = files.show.length ? `공연 순서대로 ${L.length}개 · 이 기기에서 틀 버전을 고를 수 있어요` : files.ok === null ? '불러오는 중…' : files.ok === false ? files.err : '아직 드라이브에 공연본이 없어요';
   el('showList').innerHTML = L.map(f => { const alt = showAlts(f).length > 1, on = showOn(f);
-    return `<div class="srow${P.file && P.file.id === f.id ? ' now' : ''}${on ? '' : ' off'}"><span class="no">${f.no[0]}${f.no[1] ? '-' + f.no[1] : ''}</span><span class="ti">${esc(f.title)}${alt && files.teamsOf(f).length ? ` <span class="chip">${files.teamsOf(f).join('·')}팀</span>` : ''}</span>${alt ? `<button class="pb" data-ver="${esc(f.id)}" aria-pressed="${on}">${on ? '✓ 이 버전으로 이어듣기' : '이 버전 고르기'}</button>` : ''}${kindBtn(f.n, f, 'MR', 'mr')}</div>`; }).join('')
+    return `<div class="srow${P.file && P.file.id === f.id ? ' now' : ''}${on ? '' : ' off'}"><span class="no">${f.no[0]}${f.no[1] ? '-' + f.no[1] : ''}</span><span class="ti">${esc(f.title)}${alt && files.teamsOf(f).length ? ` <span class="chip">${files.teamsOf(f).join('·')}팀</span>` : ''}</span>${alt && !team.get() ? `<button class="pb" data-ver="${esc(f.id)}" aria-pressed="${on}">${on ? '✓ 이 버전으로 이어듣기' : '이 버전 고르기'}</button>` : ''}${kindBtn(f.n, f, 'MR', 'mr')}</div>`; }).join('')
     + (VIEWSHOW ? `<div class="srow"><a class="pb" style="text-decoration:none" href="./#score" target="_blank" rel="noopener">↗ 허브 악보·음악에서 열기</a></div>` : '');
 }
 el('showList').addEventListener('click', e => { const b = e.target.closest('[data-ver]'); if (!b) return; files.pickVer(files.show.find(x => x.id === b.dataset.ver)); verChanged(); });
@@ -478,10 +479,28 @@ function verChanged() {
 function teamUI() {
   const on = files.hasVers(), T = team.get(), old = team.old(), un = files.unsure(); el('teamRow').classList.toggle('hidden', !on); if (!on) return;
   el('teamRow').innerHTML = `<span class="stat">오늘 공연 팀</span>` + ['A', 'B', 'C', ''].map(t => `<button class="btn${t === T ? ' on' : ''}" data-team="${t}" aria-pressed="${t === T}">${t ? t + '팀' : '안 정함'}</button>`).join('')
-    + `<span class="stat">${old ? `⚠️ ${esc(old)}에 고른 팀이에요. 오늘도 맞으면 한 번 더 눌러 주세요. ` : ''}${!T ? '팀을 고르면 배우별 MR이 한 번에 맞춰져요.' : un.length ? `⚠️ ${un.map(f => esc(f.title.replace(/\s*\([^)]*\)\s*$/, ''))).join(', ')}: ${T}팀 버전을 아직 몰라요. 아래 공연본 목록에서 골라 두면 ${T}팀 것으로 기억해요.` : `✅ ${T}팀 버전으로 맞췄어요.`}</span>`;
+    + `<span class="stat">${old ? `⚠️ ${esc(old)}에 고른 팀이에요. 오늘도 맞으면 한 번 더 눌러 주세요. ` : ''}${!T ? '팀을 고르면 배우별 MR이 한 번에 맞춰져요.' : un.length ? `⚠️ ${un.map(f => esc(f.title.replace(/\s*\([^)]*\)\s*$/, ''))).join(', ')}: ${T}팀 버전을 아직 안 정했어요. 옆의 버튼에서 정해 주세요.` : `✅ ${T}팀 버전으로 맞췄어요.`}</span><button class="btn" id="verBtn">✏️ 팀별 버전 정하기</button>`;
 }
-el('teamRow').onclick = e => { const b = e.target.closest('[data-team]'); if (!b) return; team.set(b.dataset.team); verChanged(); };
-window.addEventListener('storage', e => { if (/mTeam|mShowPick/.test(e.key || '')) verChanged(); });
+// 곡마다 어느 팀이 어떤 버전을 쓰는지 정하기 (팀 모두에게 적용)
+function verDialog() {
+  const keys = [...new Set(files.show.filter(f => showAlts(f).length > 1).map(f => f.key))], who = myName(), name = f => f.title.replace(/\s*\([^)]*\)\s*$/, '');
+  const cur = (k, t) => { const s = files.ver(k, t); return s.set ? s.f.id : ''; };
+  el('clipForm').innerHTML = `<h2>팀별 버전 정하기</h2><div class="stat">정하면 팀 모두의 음악·큐시트에 적용돼요. 드라이브 파일은 그대로예요.</div>` + keys.map(k => { const L = files.show.filter(f => f.key === k), auto = t => { const v = files.ver(k, t); return v.sure && !v.set && !v.picked ? `자동: ${v.f.title}` : '자동 (파일 이름으로 찾기)'; };
+    return `<b class="vs">${esc(name(L[0]))}</b>` + ['A', 'B', 'C'].map(t => { const c = cur(k, t); return `<label class="vl${!c && !files.ver(k, t).sure ? ' no' : ''}"><span>${t}팀</span><select data-k="${k}" data-t="${t}" data-was="${esc(c)}"><option value="">${esc(c ? '자동 (파일 이름으로 찾기)' : !files.ver(k, t).sure || files.ver(k, t).picked ? '⚠️ 아직 안 정함' : auto(t))}</option>${L.map(f => `<option value="${esc(f.id)}" ${f.id === c ? 'selected' : ''}>${esc(f.title)}</option>`).join('')}</select></label>`; }).join(''); }).join('')
+    + `${who ? '' : '<label>내 이름 (처음 한 번만)<input name="w" maxlength="20" required></label>'}<p class="err"></p><div class="acts"><i></i><button type="button" class="btn" data-do="no">취소</button><button class="btn dark" data-do="ok">저장</button></div>`;
+  const form = el('clipForm'), err = form.querySelector('.err');
+  form.onclick = e => { if (e.target.closest('[data-do=no]')) el('clipDlg').close(); };
+  form.onsubmit = async e => {
+    e.preventDefault(); const w = who || String(new FormData(form).get('w') || '').trim(), ch = [...form.querySelectorAll('select')].filter(s => s.value !== s.dataset.was); if (!w) { err.textContent = '이름을 적어 주세요.'; return; }
+    if (!who) store.set('myName', w); const all = [...form.querySelectorAll('button,select')]; all.forEach(x => { x.disabled = true; });
+    try { for (const s of ch) { err.textContent = `저장하는 중… ${ch.indexOf(s) + 1}/${ch.length}`; const f = files.show.find(x => x.id === s.value) || null; await team.setVer(s.dataset.k, s.dataset.t, f, name(files.show.find(x => x.key === s.dataset.k)), w); s.dataset.was = s.value; } el('clipDlg').close(); verChanged(); if (ch.length) toast('✅ 저장했어요. 팀 모두에게 적용돼요'); }
+    catch (x) { err.textContent = x.message; all.forEach(y => { y.disabled = false; }); verChanged(); }
+  };
+  el('clipDlg').showModal();
+}
+window.addEventListener('hub-team', () => verChanged());
+el('teamRow').onclick = e => { if (e.target.closest('#verBtn')) return verDialog(); const b = e.target.closest('[data-team]'); if (!b) return; team.set(b.dataset.team); verChanged(); };
+window.addEventListener('storage', e => { if (/mAssign/.test(e.key || '')) team.assign = null; if (/mTeam|mShowPick|mAssign/.test(e.key || '')) verChanged(); });
 function renderList() {
   renderShow(); teamUI();
   const words = q.trim().toLowerCase();
@@ -727,7 +746,7 @@ function route() {
   else { el('detailView').classList.add('hidden'); el('listView').classList.remove('hidden'); stopTap(true); renderList(); ui(); }
 }
 window.addEventListener('hashchange', route);
-(async () => { if (files.cached()) renderStat(); renderList(); queueUI(); try { clipsFrom(JSON.parse(localStorage.getItem(SP + 'hub-cache') || '[]')); } catch (e) {} await files.load(); renderStat(); route(); clipsFrom(await hub.load()); secUI(); })();
+(async () => { if (files.cached()) renderStat(); renderList(); queueUI(); try { clipsFrom(JSON.parse(localStorage.getItem(SP + 'hub-cache') || '[]')); } catch (e) {} team.auto = false; await files.load(); renderStat(); route(); const H = await hub.load(); clipsFrom(H); team.take(H); secUI(); })();
 }
 </script>
 <script>if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});</script>

@@ -81,6 +81,7 @@ const unb64 = str => { const bin = atob(str), u = new Uint8Array(bin.length); fo
 const verKey = f => 'mr|' + String(f.name).normalize('NFC').replace(/\.\w+$/, '');
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 let castRows = null;
+const isTeamRow = i => i.section === 'clips' && i.data && i.data.type === '팀';
 const team = {
   get() { const v = store.get('mTeam', null); return v && /^[ABC]$/.test(v.t) ? v.t : ''; },
   set(t) { store.set('mTeam', { t, on: today() }); },
@@ -91,7 +92,26 @@ const team = {
     if (!L.length) L = store.get('mCast', []) || [];
     return L.length ? castRows = L : [];
   },
-  async load() { if (this.cast().length || !CLOUD) return; try { const j = await gasJSON(CLOUD), L = (j.items || []).filter(i => i.section === 'cast').map(i => i.data); if (L.length) { castRows = L; store.set('mCast', L); } } catch (e) {} },
+  // 허브에서 정한 "이 팀은 이 버전" (팀 모두에게 적용). 시트 "연습구간" 탭에 type='팀'인 줄로 저장해요
+  assign: null, auto: true,
+  assigned(key, t) {
+    if (!this.assign) { let L = []; try { L = JSON.parse(localStorage.getItem(SP + 'hub-cache') || '[]').filter(isTeamRow).map(i => i.data); } catch (e) {} this.assign = L.length ? L : store.get('mAssign', []) || []; }
+    return this.assign.find(d => d.key === key && d.team === t) || null;
+  },
+  take(items) {   // 새로 받은 허브 목록에서 캐스팅 표와 팀 버전을 챙겨요
+    if (!Array.isArray(items) || !items.length) return;
+    const L = items.filter(i => i.section === 'cast').map(i => i.data); if (L.length) { castRows = L; store.set('mCast', L); }
+    this.assign = items.filter(isTeamRow).map(i => i.data); store.set('mAssign', this.assign);
+    window.dispatchEvent(new Event('hub-team'));
+  },
+  async load() { if (!CLOUD) return; try { this.take((await gasJSON(CLOUD)).items); } catch (e) {} },
+  // f = null이면 정한 걸 지워요 (이름으로 자동 찾기로 돌아감)
+  async setVer(key, t, f, title, who) {
+    const id = `clips:team-${key}-${t}`, data = f && { type: '팀', title: `${title} · ${t}팀 버전`, key, team: t, ver: verKey(f), fid: f.id, who };
+    try { await gasPost(f ? { action: 'save', section: 'clips', id, data, who } : { action: 'delete', section: 'clips', id, who }); } catch (e) { if (f || !/이미 지워졌/.test(e.message)) throw e; }
+    this.assigned(key, t); this.assign = [...this.assign.filter(d => !(d.key === key && d.team === t)), ...(f ? [data] : [])]; store.set('mAssign', this.assign);
+    try { const c = JSON.parse(localStorage.getItem(SP + 'hub-cache') || '[]').filter(i => i.id !== id); localStorage.setItem(SP + 'hub-cache', JSON.stringify(f ? [...c, { id, section: 'clips', data }] : c)); } catch (e) {}
+  },
   // 파일 이름의 배우 이름 → 팀. "롤라 더블(문경구)" 같은 더블 표기는 빼고 이름만 적힌 칸으로 찾아요
   of(name) {
     const w = (String(name).normalize('NFC').match(/\(([^)]*)\)/g) || []).join(' ').match(/[가-힣]{2,4}/g) || [], out = new Set();
@@ -110,7 +130,7 @@ const files = {
       this.list = j.tracks || []; this.err = j.error || ''; this.ok = !j.error;
       if (this.ok) store.set('mTracks', this.list); else if (!this.list.length) this.list = store.get('mTracks', []) || [];
     } catch (e) { this.ok = false; this.err = '인터넷 연결을 확인해 주세요. (기기에 받아둔 곡은 들을 수 있어요)'; this.list = store.get('mTracks', []) || []; }
-    this.index(); if (this.hasVers()) await team.load();
+    this.index(); if (this.hasVers() && team.auto) team.load();   // 기다리지 않아요. 받으면 'hub-team' 이벤트로 알려요
   },
   // 저장해 둔 목록으로 먼저 보여주기 (새 목록은 load()가 이어서 받아요)
   cached() { this.list = store.get('mTracks', []) || []; this.index(); return this.list.length > 0; },
@@ -121,16 +141,17 @@ const files = {
   flow(n, kind) { const L = this.of(n, kind); return L.some(f => !trackPart(f.name)) ? L.filter(f => !trackPart(f.name)) : L; },
   // 버전이 여럿인 공연본에서 틀 것 하나. sure=false면 어느 팀 버전인지 몰라서 그냥 첫 번째
   // 팀을 고르면 파일 이름 괄호 안의 배우 이름을 캐스팅 표와 맞춰요: "Step One (창훈, 동영)" → B팀·C팀. 이름 없는 파일이 딱 하나면 나머지 팀 것
-  teamsOf(f) { return team.of(f.name); },
-  ver(key) {
-    const L = this.show.filter(x => x.key === key), T = team.get(), k = (store.get('mShowPick', {}) || {})[key + (T ? '@' + T : '')];
+  teamsOf(f) { return ['A', 'B', 'C'].filter(t => { const v = this.ver(f.key, t); return v.sure && !v.picked && v.f.id === f.id; }); },
+  ver(key, T = team.get()) {
+    const L = this.show.filter(x => x.key === key), k = (store.get('mShowPick', {}) || {})[key + (T ? '@' + T : '')];
     if (L.length < 2) return { f: L[0] || null, sure: true, many: false };
-    const hit = L.find(x => verKey(x) === k); if (hit) return { f: hit, sure: true, many: true, picked: true };
     if (T) {
+      const s = team.assigned(key, T), set = s && (L.find(x => x.id === s.fid) || L.find(x => verKey(x) === s.ver)); if (set) return { f: set, sure: true, many: true, set: true };
       const mine = L.filter(x => team.of(x.name).includes(T)), un = L.filter(x => !team.of(x.name).length);
       if (mine.length === 1) return { f: mine[0], sure: true, many: true };
       if (!mine.length && un.length === 1) return { f: un[0], sure: true, many: true };
     }
+    const hit = L.find(x => verKey(x) === k); if (hit) return { f: hit, sure: true, many: true, picked: true };
     return { f: L[0], sure: false, many: true };
   },
   pickVer(f) { const T = team.get(), m = store.get('mShowPick', {}) || {}; m[f.key + (T ? '@' + T : '')] = verKey(f); store.set('mShowPick', m); },
