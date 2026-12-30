@@ -24,7 +24,7 @@ const CODE_VERSION = '@@CODEVER@@';      // 사이트를 만들 때 자동으로
 const TABS = {
   schedule: '일정', score: '악보·음악', videos: '연습영상',
   cast: '캐스팅', shows: '공연일정', info: '정보·링크', settings: '기본정보', private: '비공개',
-  notes: '연습노트', showday: '공연당일', feedback: '건의함', archive: '공연기록', cues: '큐시트수정', shift: '무대전환'
+  notes: '연습노트', showday: '공연당일', feedback: '건의함', archive: '공연기록', cues: '큐시트수정', shift: '무대전환', clips: '연습구간'
 };
 // 새로 생긴 탭: 시트에 없으면 처음 저장할 때 이 머리글로 만들어요
 const NEW_TAB_HEAD = {
@@ -32,6 +32,7 @@ const NEW_TAB_HEAD = {
   feedback: ['종류 (kind)', '제목 (title)', '자세히 (body)', '이름 (who)', '기기 (device)', '처리 (status)', '날짜 (date)', '쓴 시각 (at)'],
   archive: ['종류 (kind)', '날짜 (date)', '제목 (title)', '링크 (url)', '내용 (body)', '올린 사람 (who)'],
   cues: ['수정 종류 (type)', '장면 (scene)', '원래 큐 (title)', '큐대사 (cue)', '할 일 (act)', '메모 (note)', '구분 (kind)', '음원 (track)', '고친 사람 (who)', '고친 시각 (at)', '붙는 곳 (key)', '앞 큐 (after)', '순서 (ord)'],
+  clips: ['이름 (title)', '음원 (file)', '음원 id (fid)', '시작 초 (a)', '끝 초 (b)', '저장한 사람 (who)'],
   shift: ['순서 (no)', '막 (act)', '장면·넘버 (title)', '소품 (props)', 'IN (in)', 'OUT (out)', '비고 (note)'],
   showday: ['구분 (kind)', '날짜 (date)', '시간 (time)', '내용 (title)', '배역·담당 (who)', '메모 (note)', '순서 (no)']
 };

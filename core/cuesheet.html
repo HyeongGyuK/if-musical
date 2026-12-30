@@ -102,13 +102,14 @@ dialog textarea{min-height:60px;resize:vertical}dialog .acts{display:flex;gap:8p
   </div>
   <p class="stat noprint">동선·대본 정리본에서 자동으로 만든 목록이에요. 바꿀 게 있으면 <b>✏️ 고치기</b>를 누르세요 (대본은 바뀌지 않아요). <b>🎯 표시</b>는 정해진 큐대사, 나머지 큐는 바로 앞 대사를 보여줘요. <b>▶ 진행 모드</b>에서는 그 큐의 MR을 바로 틀 수 있어요 (PC: 스페이스 = 다음 큐, P = 재생·일시정지). 정리본이 바뀌면 이 목록도 같이 바뀌어요.</p>
   <p class="stat noprint" id="ready"></p>
+  <div class="noprint hidden" id="teamBar"></div>
   <p class="stat noprint" id="edInfo"></p>
   <div id="etc"></div>
   <div id="list"><div class="empty">불러오는 중…</div></div>
 </div>
 <div class="dock hidden" id="dock"><span id="dockT"></span><button id="dockStop">⏹ 정지</button></div>
 <div class="run" id="run">
-  <div class="top"><span id="rPos"></span><span id="rReady" class="rdy"></span><button id="rNew" class="ch hidden">🔄 큐가 바뀌었어요</button><button id="rEdit" aria-label="이 큐 고치기">✏️</button><button id="rClose">닫기 ✕</button></div>
+  <div class="top"><span id="rPos"></span><span id="rReady" class="rdy"></span><button id="rTeam" class="ch hidden"></button><button id="rNew" class="ch hidden">🔄 큐가 바뀌었어요</button><button id="rEdit" aria-label="이 큐 고치기">✏️</button><button id="rClose">닫기 ✕</button></div>
   <div class="now">
     <div class="lbl" id="rScene"></div>
     <div><div class="lbl">큐</div><div class="q" id="rCue"></div></div>
@@ -128,7 +129,7 @@ dialog textarea{min-height:60px;resize:vertical}dialog .acts{display:flex;gap:8p
 <script src="show.js"></script>
 <script src="config.js"></script>
 <script src="scriptlib.js"></script>
-<script src="hublib.js?v=6"></script>
+<script src="hublib.js?v=7"></script>
 <script>
 {
 'use strict';
@@ -148,7 +149,7 @@ const SOUND = /음악|BGM|효과음|(?:음악|파도|갈매기|알람|효과|띵
 const code = HubLib.code;
 const norm = s => String(s || '').replace(/[^0-9a-zA-Z가-힣]/g, '');
 
-const { files, loadState, cueEdits, gasPost } = HubLib;   // 정리본·음원 읽기는 hublib.js
+const { files, team, loadState, cueEdits, gasPost } = HubLib;   // 정리본·음원 읽기는 hublib.js
 
 function build(lines) {
   const segs = songSegments(lines), segAt = new Map(segs.map(s => [s.start, s]));
@@ -273,17 +274,20 @@ const VOL = (() => { try { A.volume = 0.5; const ok = A.volume === 0.5; A.volume
 const mmss = s => isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00';
 const etcIdx = f => ETC.findIndex(e => e[0].test(String(f.name).normalize('NFC')));
 const fname = f => `${f.kind === 'ar' ? 'AR' : 'MR'}${f.label ? ' · ' + f.label : ''}`;
+// 배우별 버전이 있는 공연본이면 고른 팀 버전으로 바꿔요
+const verOf = f => { const s = f && files.show.find(x => x.id === f.id); return s ? { ...files.ver(s.key), key: s.key } : null; };
+const useVer = f => { const v = verOf(f); return v && v.many ? { ...(allFiles().find(x => x.id === v.f.id) || f) } : f; };
 function filesFor(r) {   // 이 큐에서 쓸 음원: MR 먼저, AR은 뒤에
   if (!r) return [];
   const t = r.track && allFiles().find(f => trackKey(f) === r.track);   // 팀이 이 큐에 정해 둔 음원
-  if (t) return [t, ...filesFor({ ...r, track: '' }).filter(f => f.id !== t.id)];
-  if (r.num) return [...files.of(r.num, 'mr'), ...files.of(r.num, 'ar')];
+  if (t) { const v = useVer(t); return [v, ...filesFor({ ...r, track: '' }).filter(f => f.id !== v.id)]; }
+  if (r.num) { const L = [...files.of(r.num, 'mr'), ...files.of(r.num, 'ar')]; if (!L.length) return L; const v = useVer(L[0]); return [v, ...L.filter(f => f.id !== v.id)]; }
   if (r.etc != null) return files.of(0).filter(f => etcIdx(f) === r.etc);
   return [];
 }
 const trackKey = f => f.kind + '|' + String(f.name).normalize('NFC').replace(/\.\w+$/, '');
 const rowKey = r => `${r.scene}|${r.base || r.act}${r.track ? '|' + r.track : ''}`;
-function pickFor(r) { const L = filesFor(r), id = (store.get('pick', {}) || {})[rowKey(r)]; return (id && files.list.find(f => f.id === id) && allFiles().find(f => f.id === id)) || L[0] || null; }
+function pickFor(r) { const L = filesFor(r), id = (store.get('pick', {}) || {})[rowKey(r)], f = id && files.show.concat(files.list).some(x => x.id === id) && allFiles().find(x => x.id === id); return (f && useVer(f)) || L[0] || null; }
 const allFiles = () => [...HubLib.NUMS.flatMap(x => files.of(x.n).map(f => ({ ...f, num: x.n }))), ...files.of(0).map(f => ({ ...f, num: 0 }))];
 function plCue(r, n) {
   if (PL.row !== r) { PL.row = r; PL.sel = pickFor(r); PL.msg = ''; warm(PL.sel); if (n) warm(pickFor(n)); }
@@ -306,7 +310,8 @@ const trackName = f => { const n = f.num ?? trackNum(f.name); return `${n ? `${c
 function plTime() {
   const d = A.duration, c = A.currentTime;
   el('plBar').style.width = PL.playing && isFinite(d) && d ? (c / d * 100) + '%' : '0';
-  el('plSt').textContent = PL.msg || (PL.playing ? `${A.paused ? '⏸' : '🔊'} ${trackName(PL.playing)} · ${mmss(c)} / ${mmss(d)} · 남은 시간 ${mmss(Math.max(0, d - c))}` : !PL.sel ? '아래에서 음원을 직접 고를 수도 있어요' : PL.have.has(PL.sel.id) ? '📥 이 기기에 받아둔 곡이에요 (인터넷 없이 재생)' : files.tooBig(PL.sel) ? '⚠️ 파일이 너무 커서 여기서 틀 수 없어요. 드라이브에 MP3로 바꿔 올려 주세요' : '☁️ 아직 안 받은 곡이에요. 허브의 "모두 받아두기"로 미리 받아 주세요');
+  const v = !PL.playing && PL.sel ? verOf(PL.sel) : null, ask = v && v.many && !v.sure ? (team.get() ? `⚠️ ${team.get()}팀 버전을 아직 몰라요. 위에서 맞는 버전을 고르면 기억해요` : '⚠️ 배우별 버전이 있어요. 위쪽 [팀 고르기]를 눌러 주세요') : '';
+  el('plSt').textContent = PL.msg || ask || (PL.playing ? `${A.paused ? '⏸' : '🔊'} ${trackName(PL.playing)} · ${mmss(c)} / ${mmss(d)} · 남은 시간 ${mmss(Math.max(0, d - c))}` : !PL.sel ? '아래에서 음원을 직접 고를 수도 있어요' : PL.have.has(PL.sel.id) ? '📥 이 기기에 받아둔 곡이에요 (인터넷 없이 재생)' : files.tooBig(PL.sel) ? '⚠️ 파일이 너무 커서 여기서 틀 수 없어요. 드라이브에 MP3로 바꿔 올려 주세요' : '☁️ 아직 안 받은 곡이에요. 허브의 "모두 받아두기"로 미리 받아 주세요');
 }
 async function plPlay() {
   const f = PL.sel; if (!f) return;
@@ -332,7 +337,7 @@ function plFade() {   // 3초 동안 서서히
 el('plGo').onclick = plPlay; el('plStop').onclick = plStop; el('dockStop').onclick = plStop; el('plFade').onclick = plFade;
 function choose(id) {   // 고른 음원은 이 큐에 기억해 둬요 (이 기기)
   const f = allFiles().find(x => x.id === id); if (!f || !PL.row) return;
-  PL.sel = f; PL.msg = ''; const m = store.get('pick', {}) || {}; m[rowKey(PL.row)] = id; store.set('pick', m); warm(f); plUI();
+  PL.sel = f; PL.msg = ''; const m = store.get('pick', {}) || {}; m[rowKey(PL.row)] = id; store.set('pick', m); const s = files.show.find(x => x.id === id); const v = s && files.ver(s.key); if (v && v.many && !v.sure) files.pickVer(s);   /* 팀 버전을 모를 때만 기억. 아는 곡을 잠깐 바꿔 튼 건 기억 안 함 */ warm(f); teamUI(); plUI();
 }
 el('plChips').onclick = e => { const b = e.target.closest('[data-f]'); if (b) choose(b.dataset.f); };
 el('plAll').onchange = () => { if (el('plAll').value) choose(el('plAll').value); el('plAll').value = ''; };
@@ -345,8 +350,18 @@ function readyUI() {
   el('ready').innerHTML = !L.length ? '' : miss ? `⚠️ 이 기기에 MR ${miss}개를 아직 안 받았어요 (${n}/${L.length}) · <a href="index.html#offline" target="_top">📥 모두 받아두기</a>` : `✅ 이 기기에 MR ${n}/${L.length}개를 모두 받아뒀어요${when ? ` · 마지막으로 받은 때 ${when}` : ''}`;
   el('rReady').textContent = !L.length ? '' : `${miss ? '⚠️' : '📥'} MR ${n}/${L.length}`;
 }
+// 오늘 공연 팀 (음악 화면과 같이 써요)
+function teamUI() {
+  const on = files.hasVers(), T = team.get(), old = team.old(), un = files.unsure(); el('teamBar').classList.toggle('hidden', !on); el('rTeam').classList.toggle('hidden', !on); if (!on) return;
+  el('teamBar').innerHTML = `<span class="stat">오늘 공연 팀</span> ` + ['A', 'B', 'C', ''].map(t => `<button class="btn${t === T ? ' dark' : ''}" data-team="${t}" aria-pressed="${t === T}">${t ? t + '팀' : '안 정함'}</button>`).join(' ') + ` <span class="stat">${old ? `⚠️ ${esc(old)}에 고른 팀이에요. 오늘도 맞으면 한 번 더 눌러 주세요. ` : ''}${!T ? '⚠️ 배우별 버전이 있는 곡이 있어요. 팀을 골라 주세요.' : un.length ? `⚠️ ${un.map(f => esc(f.title.replace(/\s*\([^)]*\)\s*$/, ''))).join(', ')}: ${T}팀 버전을 아직 몰라요. 진행 모드에서 그 곡의 버전을 골라 두세요.` : `✅ 배우별 MR을 ${T}팀으로 맞췄어요.`}</span>`;
+  el('rTeam').textContent = `${old || !T || un.length ? '⚠️ ' : ''}${T ? T + '팀' : '팀 고르기'}${old ? ` (${old})` : ''}`;
+}
+function teamSet(t) { team.set(t); teamUI(); if (PL.row) { PL.sel = pickFor(PL.row); plCue(PL.row, ALL[cur]); } }
+el('teamBar').onclick = e => { const b = e.target.closest('[data-team]'); if (b) teamSet(b.dataset.team); };
+el('rTeam').onclick = () => { const o = 'ABC'; teamSet(team.old() ? team.get() : o[(o.indexOf(team.get()) + 1) % 3]); };   // 지난번 팀이면 먼저 확인, 그다음부터 A→B→C
+window.addEventListener('storage', e => { if (/mTeam|mShowPick/.test(e.key || '')) { teamUI(); if (PL.row && !PL.playing) { PL.sel = pickFor(PL.row); plCue(PL.row, ALL[cur]); } } });
 function plList() {
-  readyUI();
+  readyUI(); teamUI();
   el('plAll').innerHTML = '<option value="">🎵 다른 음원 고르기…</option>' + allFiles().map(f => `<option value="${esc(f.id)}">${esc(trackName(f))}</option>`).join('');
   if (PL.row) { const keep = PL.playing || (PL.sel && PL.sel.id); if (!keep) PL.sel = pickFor(PL.row); plCue(PL.row, ALL[cur]); }
 }

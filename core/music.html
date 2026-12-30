@@ -6,7 +6,7 @@
 <title>🎼 음악</title>
 <script src="show.js"></script>
 <script src="config.js"></script>
-<script src="hublib.js?v=6"></script>
+<script src="hublib.js?v=7"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <style>
 :root{--ink:#1d1d1f;--sub:#6e6e73;--line:#e5e5ea;--bg:#f5f5f7;--card:#fff;--gold:#b08d3c;--goldbg:#fbf6ea;--violet:#7c3aed;--blue:#1c7ed6}
@@ -77,7 +77,8 @@ button,select,input{font:inherit;color:inherit}
 .mini .sk i{position:absolute;top:5px;height:18px;background:#c9a45c66;border-radius:4px;pointer-events:none}
 .mini .sb{border:1px solid #555;background:#222;color:#fff;border-radius:9px;min-height:36px;padding:0 11px;font-size:13px;cursor:pointer}.mini .sb.on{background:var(--gold);color:#111;border-color:var(--gold);font-weight:700}
 .mini select{flex:1;min-width:140px;max-width:100%;height:36px;background:#222;color:#fff;border:1px solid #555;border-radius:9px;font-size:13px}
-body.playing{padding-bottom:210px}
+#clipDlg{border:0;border-radius:18px;padding:18px;width:min(400px,calc(100vw - 24px));color:var(--ink)}#clipDlg::backdrop{background:#0008}#clipDlg h2{font-size:17px;margin:0 0 6px}#clipDlg label{display:block;font-size:13px;color:var(--sub);margin-top:10px}#clipDlg input{display:block;width:100%;margin-top:4px;border:1px solid var(--line);border-radius:11px;padding:9px 11px;font-size:16px}#clipDlg .acts{display:flex;gap:8px;margin-top:15px}#clipDlg .acts i{flex:1}#clipDlg .err{color:#c0392b;font-size:13px;margin:8px 0 0;min-height:1em}
+body.playing{padding-bottom:260px}body.playing .toast{bottom:auto;top:16px}
 .mini b{font-size:14px}.mini small{color:#bbb;display:block;font-size:12px}
 .mini .pp{width:38px;height:38px;border-radius:50%;border:0;background:#fff;color:#111;font-size:15px;flex:none;cursor:pointer}
 .mini .x{border:0;background:none;color:#aaa;font-size:20px;cursor:pointer}
@@ -108,6 +109,7 @@ body.playing{padding-bottom:210px}
         <button class="btn hidden" id="qPickBtn" aria-expanded="false">🎚 버전 고르기</button>
         <span class="stat" id="qInfo"></span>
       </div>
+      <div class="qrow hidden" id="teamRow"></div>
       <div class="qpick hidden" id="qPick"></div>
     </div>
     <details class="card hidden" id="showSet"><summary><b>🎭 공연본 MR</b> <span class="stat" id="showCnt"></span></summary><div id="showList"></div></details>
@@ -167,8 +169,10 @@ body.playing{padding-bottom:210px}
   <button class="x" id="miniX" aria-label="닫기">✕</button>
   <div class="r2"><span id="sNow">0:00</span><div class="sk"><i id="sMark" class="hidden"></i><input type="range" id="sSeek" min="0" max="1000" value="0" aria-label="재생 위치 (끌어서 옮기기)"></div><span id="sEnd">0:00</span></div>
   <div class="r2"><button class="sb" id="sBack" aria-label="5초 뒤로">−5초</button><button class="sb" id="sFwd" aria-label="5초 앞으로">+5초</button><button class="sb" id="secA">구간 시작</button><button class="sb" id="secB">구간 끝</button><button class="sb hidden" id="secX">✕ 구간 풀기</button><select id="qSel" class="hidden" aria-label="이어듣기에서 곡 고르기"></select></div>
-  <div class="r2 hidden" id="secFine"><span id="secT"></span><span id="fineA">시작 <button class="sb" data-fine="a,-1" aria-label="구간 시작 1초 앞으로 당기기">−1</button> <button class="sb" data-fine="a,1" aria-label="구간 시작 1초 뒤로 미루기">+1</button></span><span id="fineB">끝 <button class="sb" data-fine="b,-1" aria-label="구간 끝 1초 앞으로 당기기">−1</button> <button class="sb" data-fine="b,1" aria-label="구간 끝 1초 뒤로 미루기">+1</button></span></div>
+  <div class="r2 hidden" id="clipRow"></div>
+  <div class="r2 hidden" id="secFine"><span id="secT"></span><span id="fineA">시작 <button class="sb" data-fine="a,-1" aria-label="구간 시작 1초 앞으로 당기기">−1</button> <button class="sb" data-fine="a,1" aria-label="구간 시작 1초 뒤로 미루기">+1</button></span><span id="fineB">끝 <button class="sb" data-fine="b,-1" aria-label="구간 끝 1초 앞으로 당기기">−1</button> <button class="sb" data-fine="b,1" aria-label="구간 끝 1초 뒤로 미루기">+1</button></span><button class="sb hidden" id="clipSave">💾 구간 저장</button></div>
 </div>
+<dialog id="clipDlg"><form method="dialog" id="clipForm"></form></dialog>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -184,7 +188,7 @@ document.title = `🎼 ${SHOW.musicLabel || '음악'} · ${SHOW.name || ''}`;
 const store = { get(k, d) { try { const v = localStorage.getItem(SP + 'lp-' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(SP + 'lp-' + k, JSON.stringify(v)); } catch (e) {} } };
 const myName = () => store.get('myName', '') || '';
 
-const { gasJSON, files, trackNum, shortName } = HubLib;   // 음원 목록·받기는 hublib.js (큐시트와 같이 써요)
+const { gasJSON, gasPost: hubPost, files, team, trackNum, shortName } = HubLib;   // 음원 목록·받기는 hublib.js (큐시트와 같이 써요)
 
 // ── 넘버 목록 · 검색어 · 음원 찾는 규칙 (show.js) ──
 const NUMS = SM.nums || [];
@@ -287,9 +291,8 @@ const skipKey = f => f.kind + '|' + String(f.name).normalize('NFC').replace(/\.\
 const pool = (n, kind) => kind === 'old' ? files.old(n) : files.flow(n, kind);
 const qName = k => k === 'ar' ? 'AR' : k === 'old' ? '기존 MR' : files.show.length ? '공연본 MR' : 'MR';
 // 공연본이 있으면 MR 이어듣기는 공연본을 공연 순서대로 (전환 음악까지). 버전이 여럿이면 고른 하나만
-const showPick = () => store.get('mShowPick', {}) || {};
 const showAlts = f => files.show.filter(x => x.key === f.key);
-const showOn = f => { const L = showAlts(f), k = showPick()[f.key]; return (L.find(x => skipKey(x) === k) || L[0]).id === f.id; };
+const showOn = f => files.ver(f.key).f.id === f.id;
 const queueList = (kind, a) => kind === 'mr' && files.show.length ? files.show.filter(f => (!a || f.act === a) && showOn(f)).map(f => ({ n: f.n, f })) : NUMS.filter(x => !a || x.act === a).flatMap(x => pool(x.n, kind).filter(f => !skip.includes(skipKey(f))).map(f => ({ n: x.n, f })));
 const multi = () => (files.show.length ? ['old', 'ar'] : ['mr', 'ar']).flatMap(k => NUMS.map(x => ({ x, k, list: pool(x.n, k) })).filter(g => g.list.length > 1));
 function pickUI(keepList) {   // keepList: 고르는 중에는 목록을 다시 그리지 않아요 (키보드 위치 유지)
@@ -393,6 +396,7 @@ function secUI() {
   el('secB').textContent = b != null ? `끝 ${mmss(b)}` : '구간 끝'; el('secB').classList.toggle('on', b != null);
   el('secX').classList.toggle('hidden', !any); el('secFine').classList.toggle('hidden', !any); el('fineB').classList.toggle('hidden', b == null);
   el('secT').textContent = b != null ? '🔁 이 구간만 반복 중' : '끝낼 곳에서 [구간 끝]을 누르세요';
+  el('clipSave').classList.toggle('hidden', b == null); clipUI();
   const m = el('sMark'); m.classList.toggle('hidden', !any || !d); if (any && d) { m.style.left = a / d * 100 + '%'; m.style.width = Math.max(.6, ((b ?? a) - a) / d * 100) + '%'; }
 }
 el('secA').onclick = () => { if (!ready()) return; SEC.a = Math.min(A.currentTime, A.duration - 1.2); if (SEC.b != null && SEC.b < SEC.a + 1) SEC.b = null; secUI(); };
@@ -407,6 +411,33 @@ el('secFine').onclick = e => {
   if (k === 'a') { SEC.a = Math.max(0, Math.min(SEC.a + +v, (SEC.b ?? A.duration - 0.2) - 1)); A.currentTime = SEC.a; }   // 바뀐 시작부터 바로 들려줘요
   else { SEC.b = Math.max(SEC.a + 1, Math.min(SEC.b + +v, A.duration - 0.2)); A.currentTime = Math.max(SEC.a, SEC.b - 3); }   // 바뀐 끝 앞 3초부터
   secUI(); tick();
+};
+// ── 연습 구간 저장: 이름을 붙여 팀이 같이 써요 (시트 "연습구간" 탭) ──
+let CLIPS = [], clipHtml = '';
+const clipFor = f => CLIPS.filter(c => c.data.fid === f.id || c.data.file === skipKey(f)).sort((x, y) => x.data.a - y.data.a);
+const clipNow = () => P.file && SEC.b != null ? clipFor(P.file).find(c => Math.abs(c.data.a - SEC.a) < .06 && Math.abs(c.data.b - SEC.b) < .06) : null;
+function clipUI() {
+  const L = P.file ? clipFor(P.file) : [], now = clipNow();
+  el('clipSave').textContent = now ? '✏️ 이름·삭제' : '💾 구간 저장';
+  const h = L.length ? '<span>저장된 구간</span>' + L.map(c => `<button class="sb${now === c ? ' on' : ''}" data-clip="${esc(c.id)}">🔁 ${esc(c.data.title)} ${mmss(+c.data.a)}</button>`).join('') : '';
+  if (h !== clipHtml) { clipHtml = h; el('clipRow').innerHTML = h; el('clipRow').classList.toggle('hidden', !h); }
+}
+const clipsFrom = items => { CLIPS = (items || []).filter(i => i.section === 'clips'); };
+function clipKeep(list) { CLIPS = list; try { const c = JSON.parse(localStorage.getItem(SP + 'hub-cache') || '[]').filter(i => i.section !== 'clips'); localStorage.setItem(SP + 'hub-cache', JSON.stringify([...c, ...list])); } catch (e) {} if (hub.items) hub.items = [...hub.items.filter(i => i.section !== 'clips'), ...list]; secUI(); }
+el('clipRow').onclick = e => { const b = e.target.closest('[data-clip]'), c = b && CLIPS.find(x => x.id === b.dataset.clip); if (!c || !ready()) return; SEC.b = Math.min(+c.data.b, A.duration - 0.2); SEC.a = Math.max(0, Math.min(+c.data.a, SEC.b - 1)); A.currentTime = SEC.a; if (A.paused) A.play().catch(() => {}); secUI(); tick(); };
+el('clipSave').onclick = () => {
+  if (!P.file || SEC.b == null) return; const f = P.file, old = clipNow(), a = SEC.a, b = SEC.b, who = myName();
+  el('clipForm').innerHTML = `<h2>${old ? '저장된 구간 고치기' : '연습 구간 저장'}</h2><div class="stat">${esc(f.title || (numOf(P.n) || {}).t || f.label)} · ${f.kind.toUpperCase()} · ${mmss(a)}~${mmss(b)}<br>팀 모두에게 보여요.</div><label>구간 이름<input name="t" maxlength="30" required placeholder="예: 2절 후렴" value="${esc(old ? old.data.title : '')}"></label>${who ? '' : '<label>내 이름 (처음 한 번만)<input name="w" maxlength="20" required></label>'}<p class="err"></p><div class="acts">${old ? '<button type="button" class="btn" data-do="del">🗑 지우기</button>' : ''}<i></i><button type="button" class="btn" data-do="no">취소</button><button class="btn dark" data-do="ok">저장</button></div>`;
+  const form = el('clipForm'), go = async del => {
+    const F = new FormData(form), t = String(F.get('t') || '').trim(), w = who || String(F.get('w') || '').trim(), err = form.querySelector('.err');
+    if (!del && !t) { err.textContent = '구간 이름을 적어 주세요.'; return; } if (!w) { err.textContent = '이름을 적어 주세요.'; return; }
+    form.querySelectorAll('button').forEach(x => { x.disabled = true; }); if (!who) store.set('myName', w);
+    const id = old ? old.id : 'clips:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), data = { title: t, file: skipKey(f), fid: f.id, a: old ? old.data.a : a.toFixed(1), b: old ? old.data.b : b.toFixed(1), who: old ? old.data.who : w };
+    try { await hubPost(del ? { action: 'delete', section: 'clips', id, who: w } : { action: 'save', section: 'clips', id, data, who: w }); if (!old && P.file && P.file.id === f.id) { SEC.a = +data.a; SEC.b = +data.b; } clipKeep([...CLIPS.filter(c => c.id !== id), ...(del ? [] : [{ id, section: 'clips', data }])]); el('clipDlg').close(); toast(del ? '구간을 지웠어요' : '💾 저장했어요. 팀 모두에게 보여요'); }
+    catch (e) { err.textContent = /알 수 없는 탭/.test(e.message) ? 'Apps Script가 예전 버전이에요. 새 버전으로 배포하면 저장할 수 있어요.' : e.message; form.querySelectorAll('button').forEach(x => { x.disabled = false; }); }
+  };
+  form.onsubmit = e => { e.preventDefault(); go(false); }; form.onclick = e => { const d = (e.target.closest('[data-do]') || {}).dataset; if (d && d.do === 'no') el('clipDlg').close(); if (d && d.do === 'del') go(true); };
+  el('clipDlg').showModal();
 };
 const seekTo = t => { if (ready()) { A.currentTime = Math.max(0, Math.min(t, A.duration - 0.2)); tick(); } };
 el('sBack').onclick = () => seekTo(A.currentTime - 5); el('sFwd').onclick = () => seekTo(A.currentTime + 5);
@@ -435,14 +466,24 @@ function renderShow() {
   const L = files.show.filter(f => !act || f.act === act); el('showSet').classList.toggle('hidden', !files.show.length && !VIEWSHOW);
   el('showCnt').textContent = files.show.length ? `공연 순서대로 ${L.length}개 · 이 기기에서 틀 버전을 고를 수 있어요` : files.ok === null ? '불러오는 중…' : files.ok === false ? files.err : '아직 드라이브에 공연본이 없어요';
   el('showList').innerHTML = L.map(f => { const alt = showAlts(f).length > 1, on = showOn(f);
-    return `<div class="srow${P.file && P.file.id === f.id ? ' now' : ''}${on ? '' : ' off'}"><span class="no">${f.no[0]}${f.no[1] ? '-' + f.no[1] : ''}</span><span class="ti">${esc(f.title)}</span>${alt ? `<button class="pb" data-ver="${esc(f.id)}" aria-pressed="${on}">${on ? '✓ 이 버전으로 이어듣기' : '이 버전 고르기'}</button>` : ''}${kindBtn(f.n, f, 'MR', 'mr')}</div>`; }).join('')
+    return `<div class="srow${P.file && P.file.id === f.id ? ' now' : ''}${on ? '' : ' off'}"><span class="no">${f.no[0]}${f.no[1] ? '-' + f.no[1] : ''}</span><span class="ti">${esc(f.title)}${alt && files.teamsOf(f).length ? ` <span class="chip">${files.teamsOf(f).join('·')}팀</span>` : ''}</span>${alt ? `<button class="pb" data-ver="${esc(f.id)}" aria-pressed="${on}">${on ? '✓ 이 버전으로 이어듣기' : '이 버전 고르기'}</button>` : ''}${kindBtn(f.n, f, 'MR', 'mr')}</div>`; }).join('')
     + (VIEWSHOW ? `<div class="srow"><a class="pb" style="text-decoration:none" href="./#score" target="_blank" rel="noopener">↗ 허브 악보·음악에서 열기</a></div>` : '');
 }
-el('showList').addEventListener('click', e => { const b = e.target.closest('[data-ver]'); if (!b) return; const f = files.show.find(x => x.id === b.dataset.ver); store.set('mShowPick', { ...showPick(), [f.key]: skipKey(f) });
+el('showList').addEventListener('click', e => { const b = e.target.closest('[data-ver]'); if (!b) return; files.pickVer(files.show.find(x => x.id === b.dataset.ver)); verChanged(); });
+function verChanged() {
   if (Q.on && Q.kind === 'mr' && Q.list[Q.i]) { const cur = Q.list[Q.i], L = queueList('mr', Q.act); let i = L.findIndex(x => x.f.key === cur.f.key); if (i >= 0) { L[i] = cur; Q.list = L; Q.i = i; } }   // 듣는 중이면 다음 곡부터
-  ui(); });
+  ui();
+}
+// 오늘 공연 팀: 고르면 배우별 버전이 한 번에 맞춰져요 (큐시트와 같이 써요)
+function teamUI() {
+  const on = files.hasVers(), T = team.get(), old = team.old(), un = files.unsure(); el('teamRow').classList.toggle('hidden', !on); if (!on) return;
+  el('teamRow').innerHTML = `<span class="stat">오늘 공연 팀</span>` + ['A', 'B', 'C', ''].map(t => `<button class="btn${t === T ? ' on' : ''}" data-team="${t}" aria-pressed="${t === T}">${t ? t + '팀' : '안 정함'}</button>`).join('')
+    + `<span class="stat">${old ? `⚠️ ${esc(old)}에 고른 팀이에요. 오늘도 맞으면 한 번 더 눌러 주세요. ` : ''}${!T ? '팀을 고르면 배우별 MR이 한 번에 맞춰져요.' : un.length ? `⚠️ ${un.map(f => esc(f.title.replace(/\s*\([^)]*\)\s*$/, ''))).join(', ')}: ${T}팀 버전을 아직 몰라요. 아래 공연본 목록에서 골라 두면 ${T}팀 것으로 기억해요.` : `✅ ${T}팀 버전으로 맞췄어요.`}</span>`;
+}
+el('teamRow').onclick = e => { const b = e.target.closest('[data-team]'); if (!b) return; team.set(b.dataset.team); verChanged(); };
+window.addEventListener('storage', e => { if (/mTeam|mShowPick/.test(e.key || '')) verChanged(); });
 function renderList() {
-  renderShow();
+  renderShow(); teamUI();
   const words = q.trim().toLowerCase();
   const rows = NUMS.filter(x => (!act || x.act === act) && (!words || (code(x.n) + x.t + x.k + x.n).toLowerCase().includes(words)));
   const by = files.by;
@@ -686,7 +727,7 @@ function route() {
   else { el('detailView').classList.add('hidden'); el('listView').classList.remove('hidden'); stopTap(true); renderList(); ui(); }
 }
 window.addEventListener('hashchange', route);
-(async () => { if (files.cached()) renderStat(); renderList(); queueUI(); await files.load(); renderStat(); route(); })();
+(async () => { if (files.cached()) renderStat(); renderList(); queueUI(); try { clipsFrom(JSON.parse(localStorage.getItem(SP + 'hub-cache') || '[]')); } catch (e) {} await files.load(); renderStat(); route(); clipsFrom(await hub.load()); secUI(); })();
 }
 </script>
 <script>if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});</script>

@@ -77,6 +77,28 @@ const tput = rec => tx('readwrite', s => s.put(rec));
 const tdel = id => tx('readwrite', s => s.delete(id));
 const unb64 = str => { const bin = atob(str), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
 
+// ── 오늘 공연 팀 (이 기기에 저장, 날짜도 같이 — 지난번에 고른 팀으로 잘못 트는 걸 막아요) ──
+const verKey = f => 'mr|' + String(f.name).normalize('NFC').replace(/\.\w+$/, '');
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+let castRows = null;
+const team = {
+  get() { const v = store.get('mTeam', null); return v && /^[ABC]$/.test(v.t) ? v.t : ''; },
+  set(t) { store.set('mTeam', { t, on: today() }); },
+  old() { const v = store.get('mTeam', null); return v && v.t && v.on !== today() ? String(v.on).split('-').slice(1).join('/') : ''; },
+  cast() {
+    if (castRows) return castRows;
+    let L = []; try { L = JSON.parse(localStorage.getItem(SP + 'hub-cache') || '[]').filter(i => i.section === 'cast').map(i => i.data); } catch (e) {}
+    if (!L.length) L = store.get('mCast', []) || [];
+    return L.length ? castRows = L : [];
+  },
+  async load() { if (this.cast().length || !CLOUD) return; try { const j = await gasJSON(CLOUD), L = (j.items || []).filter(i => i.section === 'cast').map(i => i.data); if (L.length) { castRows = L; store.set('mCast', L); } } catch (e) {} },
+  // 파일 이름의 배우 이름 → 팀. "롤라 더블(문경구)" 같은 더블 표기는 빼고 이름만 적힌 칸으로 찾아요
+  of(name) {
+    const w = (String(name).normalize('NFC').match(/\(([^)]*)\)/g) || []).join(' ').match(/[가-힣]{2,4}/g) || [], out = new Set();
+    w.forEach(x => { for (const d of this.cast()) { const hit = ['a', 'b', 'c'].filter(k => String(d[k] || '').split(/[\/,]/).map(s => s.trim()).some(s => /^[가-힣]{2,4}$/.test(s) && s.endsWith(x))); if (hit.length) { hit.forEach(k => out.add(k.toUpperCase())); break; } } });
+    return [...out].sort();
+  }
+};
 // ── 드라이브 파일 목록 ──
 const BIG = 50 * 1048576;   // Apps Script가 이보다 큰 파일은 내주지 못해요 (구글 제한)
 const files = {
@@ -88,7 +110,7 @@ const files = {
       this.list = j.tracks || []; this.err = j.error || ''; this.ok = !j.error;
       if (this.ok) store.set('mTracks', this.list); else if (!this.list.length) this.list = store.get('mTracks', []) || [];
     } catch (e) { this.ok = false; this.err = '인터넷 연결을 확인해 주세요. (기기에 받아둔 곡은 들을 수 있어요)'; this.list = store.get('mTracks', []) || []; }
-    this.index();
+    this.index(); if (this.hasVers()) await team.load();
   },
   // 저장해 둔 목록으로 먼저 보여주기 (새 목록은 load()가 이어서 받아요)
   cached() { this.list = store.get('mTracks', []) || []; this.index(); return this.list.length > 0; },
@@ -97,6 +119,23 @@ const files = {
   tooBig: t => +t.size > BIG,
   // 이어듣기용: 한 곡 전체 파일("8. …")이 있으면 그 곡의 조각 파일("8-1", "8-2" …)은 빼요
   flow(n, kind) { const L = this.of(n, kind); return L.some(f => !trackPart(f.name)) ? L.filter(f => !trackPart(f.name)) : L; },
+  // 버전이 여럿인 공연본에서 틀 것 하나. sure=false면 어느 팀 버전인지 몰라서 그냥 첫 번째
+  // 팀을 고르면 파일 이름 괄호 안의 배우 이름을 캐스팅 표와 맞춰요: "Step One (창훈, 동영)" → B팀·C팀. 이름 없는 파일이 딱 하나면 나머지 팀 것
+  teamsOf(f) { return team.of(f.name); },
+  ver(key) {
+    const L = this.show.filter(x => x.key === key), T = team.get(), k = (store.get('mShowPick', {}) || {})[key + (T ? '@' + T : '')];
+    if (L.length < 2) return { f: L[0] || null, sure: true, many: false };
+    const hit = L.find(x => verKey(x) === k); if (hit) return { f: hit, sure: true, many: true, picked: true };
+    if (T) {
+      const mine = L.filter(x => team.of(x.name).includes(T)), un = L.filter(x => !team.of(x.name).length);
+      if (mine.length === 1) return { f: mine[0], sure: true, many: true };
+      if (!mine.length && un.length === 1) return { f: un[0], sure: true, many: true };
+    }
+    return { f: L[0], sure: false, many: true };
+  },
+  pickVer(f) { const T = team.get(), m = store.get('mShowPick', {}) || {}; m[f.key + (T ? '@' + T : '')] = verKey(f); store.set('mShowPick', m); },
+  hasVers() { return this.show.some(f => this.show.some(x => x !== f && x.key === f.key)); },
+  unsure() { return [...new Set(this.show.map(f => f.key))].map(k => this.ver(k)).filter(v => v.many && !v.sure).map(v => v.f); },
   // 공연본이 아닌 기존 MR (공연본과 합쳐진 곡도 포함, 기존 파일 이름 그대로). 조각은 flow()처럼 빼요
   old(n) {
     const L = this.list.filter(t => t.kind === 'mr' && !showNo(t.name) && trackNum(t.name) === n).sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko', { numeric: true })).map(t => ({ ...t, part: trackPart(t.name), label: shortName(t.name), note: '' }));
@@ -186,5 +225,5 @@ async function loadState() {
 }
 const code = n => 'M' + (SM.pad ? String(n).padStart(2, '0') : n);
 
-window.HubLib = { CLOUD, NUMS, numOf, code, trackNum, trackPart, shortName, gasJSON, files, loadState, sharedGet, sharedPut, gasPost, cueEdits };
+window.HubLib = { team, CLOUD, NUMS, numOf, code, trackNum, trackPart, shortName, gasJSON, files, loadState, sharedGet, sharedPut, gasPost, cueEdits };
 })();

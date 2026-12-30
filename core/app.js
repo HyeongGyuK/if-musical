@@ -37,10 +37,10 @@ const canEdit = sec => !isArch() || ARCH_OPEN.includes(sec);
 const PRIVATE  = { label:'비공개 정보 (팀원만 보임)', fields:[['door','연습실 비밀번호','text'],['memo','기타 메모','textarea']] };
 const STAGING_V = 3;  // staging.html을 바꿔 올릴 때 숫자를 올려주세요
 const PRACTICE_V = 21;
-const MYCUE_V = 6;   // mycue.html을 바꿔 올릴 때
-const OFFLINE_V = 7; // offline.html을 바꿔 올릴 때
-const CUES_V = 8;    // cuesheet.html을 바꿔 올릴 때 숫자를 올려주세요
-const MUSIC_V = 12;   // music.html을 바꿔 올릴 때 숫자를 올려주세요 // practice.html을 바꿔 올릴 때 숫자를 올려주세요
+const MYCUE_V = 7;   // mycue.html을 바꿔 올릴 때
+const OFFLINE_V = 8; // offline.html을 바꿔 올릴 때
+const CUES_V = 9;    // cuesheet.html을 바꿔 올릴 때 숫자를 올려주세요
+const MUSIC_V = 13;   // music.html을 바꿔 올릴 때 숫자를 올려주세요 // practice.html을 바꿔 올릴 때 숫자를 올려주세요
 const TABS = [['home','홈'], ...Object.entries(S).filter(([k,v]) => !v.hideTab).map(([k,v]) => [k, v.label])];
 
 let items = [], authed = true, pw = '';
@@ -538,6 +538,14 @@ const sceneIdx = v => {
 };
 const sceneName = v => { const k = sceneIdx(v); return k >= 0 && k < SCENES.length ? SCENES[k] : v; };
 try { castTeam = localStorage.getItem(SP + 'hub-team') || ({ A: 'a', B: 'b', C: 'c' })[me().team] || 'all'; sdMine = localStorage.getItem(SP + 'hub-sdmine') === '1'; sdScene = localStorage.getItem(SP + 'hub-sdscene') === '1'; } catch (e) {}
+let shWho = ''; try { shWho = localStorage.getItem(SP + 'hub-shwho') || ''; } catch (e) {}
+const shSide = s => s.replace(/\([^)]*\)/g, '').split(/[,→·\/]/).map(x => x.trim()).filter(Boolean);
+const shLine = l => { const m = l.match(/^\s*(?:-\s*)?(.+?)\s+-\s+(.+)$/); return m ? [...shSide(m[1]), ...shSide(m[2])] : []; };
+// 이름으로 볼 것: 띄어쓰기 없는 짧은 말 중 그 장면의 소품이 아닌 것 ("돈 휴대폰"의 돈은 사람)
+const shPeople = list => [...new Set(list.flatMap(({ data: d }) => { const props = (d.props || '').replace(/\([^)]*\)/g, '').split(/[\n·,\/]/).map(x => x.trim().split(/\s+/)), prop = x => props.some(w => w.length === 1 ? w[0] === x : w.slice(1).includes(x) || w[w.length - 1].startsWith(x)); return `${d.in || ''}\n${d.out || ''}`.split('\n').flatMap(shLine).filter(x => /^[가-힣A-Za-z]{1,5}\d?$/.test(x) && !prop(x)); }))].sort((a, b) => a.localeCompare(b, 'ko'));
+const shHas = (l, w) => shLine(l).includes(w) || new RegExp('(^|[^가-힣A-Za-z0-9])' + w + '(에게|한테)').test(l);
+const shOnly = (v, w) => { let head = '', on = false; const out = []; String(v || '').split('\n').forEach(l => { if (/^\s*\[/.test(l)) { head = l; on = false; return; } if (/^\s*\(/.test(l) && on) return out.push(l); on = shHas(l, w); if (on) { if (head) { if (out.length) out.push(''); out.push(head); head = ''; } out.push(l); } }); return out.join('\n'); };
+const shNote = (v, w) => String(v || '').split('\n').filter(l => new RegExp('(^|[^가-힣A-Za-z0-9])' + w + '(?=$|[^가-힣A-Za-z0-9]|(에게|한테|이|가|은|는|와|과|을|를|도|의)($|[^가-힣]))').test(l)).join('\n');
 const RENDER = {
   cast: list => {
     const shown = castTeam === 'all' ? TEAM : TEAM.filter(t => t[0] === castTeam);
@@ -564,16 +572,21 @@ const RENDER = {
   feedback: list => list.slice().sort((a, b) => ((a.data.status === '해결') - (b.data.status === '해결')) || (+(b.data.at || 0) - +(a.data.at || 0))).map(i => { const d = i.data, st = d.status || '접수'; return `<div class="row"><div class="main">
     <b><span class="fbk ${st === '해결' ? 'ok' : st === '확인 중' ? 'mid' : ''}">${esc(st)}</span> ${esc(d.kind || '건의')} · ${esc(d.title || '')}</b>
     <small>${esc([fmt(d.date), d.who, d.device].filter(Boolean).join(' · '))}</small>${d.body ? `<div class="nbody">${linkify(d.body)}</div>` : ''}</div>${acts(i)}</div>`; }).join(''),
+  // 무대전환표에서 한 사람 것만: "이름 - 소품"과 "소품 - 이름" 둘 다 알아봐요
+  // (shWho = 고른 이름, shPeople = 표에 나온 이름 목록)
   // 무대전환표: 장면(넘버) | 소품 | IN | OUT | 비고. [시작] 같은 말은 굵게, ???·❓(아직 안 정한 것)는 빨갛게
   shift: list => {
     const ask = d => /\?\?\?|❓/.test([d.title, d.props, d.in, d.out, d.note].join(' ')), asks = list.filter(i => ask(i.data)).length;
     if (!asks) shAsk = false;
     const t = v => esc(v || '-').replace(/\[[^\]\n]+\]/g, '<b>$&</b>').replace(/\?\?\?|❓/g, '<b class="ask">$&</b>');
-    const rows = list.filter(i => !shAsk || ask(i.data)), canE = !VIEW && authed && canEdit('shift');
+    const people = shPeople(list); if (shWho && !people.includes(shWho)) shWho = '';
+    const cut = d => shWho ? { ...d, in: shOnly(d.in, shWho), out: shOnly(d.out, shWho), note: shNote(d.note, shWho) } : d;
+    const rows = list.filter(i => !shAsk || ask(i.data)).map(i => ({ ...i, data: cut(i.data) })).filter(i => !shWho || i.data.in || i.data.out || i.data.note), canE = !VIEW && authed && canEdit('shift');
     const acts2 = [...new Set(rows.map(i => i.data.act || ''))].sort();
-    const bar = `<div class="teams">${asks ? `<button class="team-chip t-all" data-act="shAsk" aria-pressed="${shAsk}">${shAsk ? '❓ 확인할 장면만 보는 중' : '❓ 확인할 장면만'} (${asks})</button>` : ''}${VIEW ? `<a class="team-chip t-all" href="${esc(siteUrl('shift'))}" target="_blank" rel="noopener">✎ 허브에서 고치기</a>` : '<button class="team-chip t-all" data-act="shPrint">🖨 인쇄</button>'}<span class="blank"><b class="ask">???</b>는 아직 안 정한 것</span></div>`;
+    const bar = `<div class="teams">${asks ? `<button class="team-chip t-all" data-act="shAsk" aria-pressed="${shAsk}">${shAsk ? '❓ 확인할 장면만 보는 중' : '❓ 확인할 장면만'} (${asks})</button>` : ''}${VIEW ? `<a class="team-chip t-all" href="${esc(siteUrl('shift'))}" target="_blank" rel="noopener">✎ 허브에서 고치기</a>` : '<button class="team-chip t-all" data-act="shPrint">🖨 인쇄</button>'}${people.length ? `<select class="shwho" id="shWho" aria-label="누구 것만 볼지 고르기"><option value="">👤 모두 보기</option>${people.map(n => `<option ${n === shWho ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : ''}<span class="blank">${shWho ? `<b>${esc(shWho)}</b> 것만 보는 중 · ` : ''}<b class="ask">???</b>는 아직 안 정한 것</span></div>`;
     if (!list.length) return VIEW ? '<div class="empty">아직 내용이 없어요.</div>' : '<div class="empty">아직 내용이 없어요. 장면마다 소품, 들어올 때(IN), 나갈 때(OUT)를 <b>+ 추가</b>로 넣어 주세요.</div>';
-    return bar + `<table class="shift"><thead><tr><th>장면(넘버)</th><th>소품</th><th>IN</th><th>OUT</th><th>비고</th></tr></thead>${acts2.map(a => `<tbody>${a ? `<tr class="act"><td colspan="5">${esc(a)}</td></tr>` : ''}${rows.filter(i => (i.data.act || '') === a).map(i => { const d = i.data; return `<tr><td class="sc"><b>${t(d.title)}</b>${canE ? acts(i) : ''}</td><td data-l="소품">${t(d.props)}</td><td data-l="IN">${t(d.in)}</td><td data-l="OUT">${t(d.out)}</td><td data-l="비고" class="nt">${t(d.note)}</td></tr>`; }).join('')}</tbody>`).join('')}</table>`;
+    if (!rows.length) return bar + '<div class="empty">해당하는 장면이 없어요.</div>';
+    return bar + `<table class="shift${shWho ? ' one' : ''}"><thead><tr><th>장면(넘버)</th><th>소품</th><th>IN</th><th>OUT</th><th>비고</th></tr></thead>${acts2.map(a => `<tbody>${a ? `<tr class="act"><td colspan="${shWho ? 4 : 5}">${esc(a)}</td></tr>` : ''}${rows.filter(i => (i.data.act || '') === a).map(i => { const d = i.data; return `<tr><td class="sc"><b>${t(d.title)}</b>${canE ? acts(i) : ''}</td><td data-l="소품">${t(d.props)}</td><td data-l="IN">${t(d.in)}</td><td data-l="OUT">${t(d.out)}</td><td data-l="비고" class="nt">${t(d.note)}</td></tr>`; }).join('')}</tbody>`).join('')}</table>`;
   },
   showday: list => {
     const KINDS = ['콜타임', '리허설·순서', '의상', '소품', '퀵체인지', '기타'], m = me(), mine = new Set([...((m.sum && m.sum.roles) || []), m.name].filter(Boolean));
@@ -913,6 +926,7 @@ document.addEventListener('click', e => {
      sdReset: () => { if (confirm('이 기기의 체크를 모두 풀까요?')) { try { localStorage.removeItem(SP + 'hub-check'); } catch (e) {} render(); } }})[b.dataset.act]?.();
 });
 document.addEventListener('change', async e => {
+  if (e.target.id === 'shWho') { shWho = e.target.value; try { localStorage.setItem(SP + 'hub-shwho', shWho); } catch (err) {} return render(); }
   if (e.target.id === 'shareProg') {
     const on = e.target.checked;
     try { if (!(await pushProgress(!on))) { e.target.checked = false; return; } localStorage.setItem(SP + 'lp-shareProgress', JSON.stringify(on)); notice(on ? '📣 내 진도를 팀에 공유했어요. 대사 연습을 할 때마다 같이 올라가요.' : '진도 공유를 껐어요. 팀 진도에서 내 기록을 지웠어요.'); setTimeout(() => notice(''), 4000); }

@@ -46,3 +46,5 @@ python3 tests/smoke.py                                           # 다른 창에
 공연본 MR 확인: `python3 tests/showcut.py` (서버를 스스로 켜고 꺼요).
 
 구간 선택 확인: `python3 tests/section.py` (서버를 스스로 켜고 꺼요).
+
+팀별 MR·연습 구간·무대전환표 내 것만 확인: `python3 tests/teams.py` (서버를 스스로 켜고 꺼요).

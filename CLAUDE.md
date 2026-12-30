@@ -13,7 +13,7 @@
 | 정리본 | 팀 공유본 12/18 | **공유본 없음** → 파일(11/25) 사용 |
 | 공연 시작 시간 · 콜타임 | 비어 있음 | 비어 있음 |
 
-버전: `app.js?v=48`, `hublib.js?v=6`, MUSIC_V 12, CUES_V 8, MYCUE_V 6, OFFLINE_V 7, STAGING_V 3, PRACTICE_V 21, Apps Script **380f20c0** (12/30 무대전환 탭 추가 — 두 공연 재배포 필요. `?action=version`으로 됐는지 확인. 그 전 acfb1c66).
+버전: `app.js?v=49`, `hublib.js?v=7`, MUSIC_V 13, CUES_V 9, MYCUE_V 7, OFFLINE_V 8, STAGING_V 3, PRACTICE_V 21, Apps Script **9ac2e3aa** (12/30 연습구간 탭 추가 — 두 공연 재배포 필요. `?action=version`으로 됐는지 확인. 그 전 380f20c0).
 
 **남은 확인 (사용자가 직접 할 일 — 물어보고 이어 가기)**
 1. 공연장에서 쓸 실제 기기로: 홈 → 📥 모두 받아두기 → 비행기 모드 → 큐시트 진행 모드에서 MR 재생. 1/9 전까지. *실제 아이폰에서는 아직 확인 못 함* (이어듣기 중 화면을 꺼도 다음 곡으로 넘어가는지도).
@@ -111,6 +111,14 @@ docs/        사람용 기록 (사이트엔 안 올라감)
 - **대사 연습은 일부러 예전 전체 MR**을 써요(`late`) — 가사 맞춤·녹음이 그 파일 기준.
 - 노션에는 `…/kinkyboots/music.html?view=show`를 끼워 넣어요. 주소를 바꾸면 노션이 깨져요.
 
+### 팀별 MR · 연습 구간 (2026-12-30)
+- `HubLib.team`: 오늘 공연 팀(기기 저장 `lp-mTeam` {t, on}). 날짜가 다르면 경고. `team.of(파일이름)` = 괄호 안 배우 이름을 캐스팅 표(이름만 적힌 칸)와 맞춰 팀을 찾음.
+- `files.ver(key)` → {f, sure, many}. 순서: 직접 고른 것(`mShowPick['20-0@B']`, 팀마다 따로) → 이름이 맞는 파일 → 이름 없는 파일이 하나뿐이면 그것 → 모르면 첫 번째 + `sure:false`(화면에 ⚠️). 음악·큐시트가 같이 써요.
+- **드라이브 파일 이름 괄호에 배우 이름을 넣으면 저절로 맞춰져요**: `15. 공연본 20 Hold Me In Your Heart (-1, 이름).mp3`.
+- 큐시트에서 이미 아는 곡을 다른 버전으로 누르는 건 그때만(기억 안 함).
+- 연습 구간: 시트 `연습구간` 탭(section `clips`: title, file=`종류|이름`, fid, a, b 초, who). 파일 id나 이름이 맞으면 그 곡 재생 막대에 버튼으로 보임.
+- 무대전환표 한 사람 것만(`shWho`): `이름 - 소품`, `소품 - 이름` 둘 다 읽음(`shLine`). 소품 칸에 있는 말은 이름으로 안 봄(`shPeople`).
+
 ### 무대전환표 (2026-12-30)
 - 시트 `무대전환` 탭(section `shift`: no, act, title, props, in, out, note), 화면은 app.js `RENDER.shift`. 그리스 때 엑셀 틀과 같은 칸. 아직 안 정한 것은 `???`(빨갛게, `shAsk`로 모아 보기), `[시작]` 같은 말은 굵게.
 - **허브가 원본.** 노션에는 `…/kinkyboots/?view=shift`(`VIEW`, 표만·보기 전용)를 끼워 넣어서 동기화가 필요 없어요. 노션 요청도 0. 이 주소를 바꾸면 노션 화면이 깨져요.
@@ -132,7 +140,7 @@ docs/        사람용 기록 (사이트엔 안 올라감)
 - **함정**: 저장 이름 앞말을 일괄 치환하다 CSS 클래스(`sd-grp` 등)까지 바뀐 적 있어요. `SP + '…'`는 저장 이름에만.
 
 ### Code.gs (Apps Script 웹 앱, 시트에 붙어 있음)
-- 탭: `TABS = {schedule:'일정', score:'악보·음악', videos:'연습영상', cast:'캐스팅', shows:'공연일정', info:'정보·링크', settings:'기본정보', private:'비공개', notes:'연습노트', showday:'공연당일', feedback:'건의함', archive:'공연기록', cues:'큐시트수정', shift:'무대전환'}`. 머리글은 "이름 (key)" — 새 key는 저장할 때 칸이 자동으로 생겨요. 휴지통·변경 기록·녹음·진도 탭도 있어요.
+- 탭: `TABS = {schedule:'일정', score:'악보·음악', videos:'연습영상', cast:'캐스팅', shows:'공연일정', info:'정보·링크', settings:'기본정보', private:'비공개', notes:'연습노트', showday:'공연당일', feedback:'건의함', archive:'공연기록', cues:'큐시트수정', shift:'무대전환', clips:'연습구간'}`. 머리글은 "이름 (key)" — 새 key는 저장할 때 칸이 자동으로 생겨요. 휴지통·변경 기록·녹음·진도 탭도 있어요.
 - GET: (기본) 전체 목록 `{items:[{id,section,data}]}`, `version, voiceList, voiceGet, tracks, trackGet, syncList, trash, stagingMeta, stagingGet, notionSync, progress, changelog, cues`.
 - POST: `save, delete, restore, login, progressSave, voiceSave, voiceDelete, syncSave, stagingSave`. 기록 보관 중이면 save/delete(공연기록·건의함·기본정보 제외), restore, syncSave, stagingSave 거절, notionSync 건너뜀.
 - 스크립트 속성: `NOTION_TOKEN`, `TRACK_FOLDER_ID`(썸데이: 1oB8jSF9EPJ8_Skj6OfTCmtNm9Bz1Lyck), `VOICE_FOLDER_ID`, `STAGING_META`, `NOTION_SCHED_DEL`(지운 일정 → 노션 보관 대기열).
@@ -140,7 +148,7 @@ docs/        사람용 기록 (사이트엔 안 올라감)
 - 노션 연동(5분 트리거 `notionSync`, 설치 `setupNotionSync`; 백업 `setupBackup`):
   - 영상: 노션 "링크 목록" 아래 YYMMDD 토글의 표(제목|링크) + "바로 재생" ↔ 연습영상 탭. 유튜브 ID로 중복 확인. 서로 추가만.
   - 일정: 칸 단위 3방향 병합 — `nid`(노션 페이지), `nsig`(마지막으로 맞춘 값), `mt`(사이트 수정 시각). 칸 종류는 `GET databases/{id}`로 읽어 맞춤(썸데이 장소 rich_text, 킹키 select). 여러 날 일정은 `x`로 보존. 종류=공연/제목 "공연"은 건너뜀. 한 번에 5개 넘게 사라지면 멈춤(안전장치). `mt` 없는 사이트 항목은 노션으로 안 보냄.
-- `CODE_VERSION` = 틀의 sha1 앞 8자 (build.js가 채움). 현재 **380f20c0** (2026-12-30). 그 전 acfb1c66.
+- `CODE_VERSION` = 틀의 sha1 앞 8자 (build.js가 채움). 현재 **9ac2e3aa** (2026-12-30). 그 전 380f20c0.
 
 ## 3. 테스트
 
@@ -151,6 +159,8 @@ node tests/gas-server.js _site/kinkyboots tests/sample-data.json      # :8765
 SEED=someday node tests/gas-server.js _site/someday tests/sample-data.json
 python3 tests/smoke.py
 python3 tests/notion_sync.py   # 노션 요청 수·변경 감지·한도 초과 (서버 스스로, 브라우저 없이)
+python3 tests/teams.py         # 팀별 MR·연습 구간·무대전환표 내 것만 (서버 스스로)
+python3 tests/section.py       # 구간 선택 (서버 스스로)
 python3 tests/showcut.py       # 공연본 MR (서버 스스로)
 python3 tests/shift.py         # 무대전환표 (서버 스스로)
 python3 tests/cue_edit.py      # 큐시트 고치기 (서버 스스로)
