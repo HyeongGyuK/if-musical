@@ -13,7 +13,7 @@
 | 정리본 | 팀 공유본 12/18 | **공유본 없음** → 파일(11/25) 사용 |
 | 공연 시작 시간 · 콜타임 | 비어 있음 | 비어 있음 |
 
-버전: `app.js?v=43`, `hublib.js?v=3`, MUSIC_V 8, CUES_V 5, MYCUE_V 3, OFFLINE_V 4, STAGING_V 3, PRACTICE_V 20, Apps Script **acfb1c66** (12/29 노션 요청 줄이기 — 두 공연 재배포가 필요해요. `?action=version`으로 됐는지 확인).
+버전: `app.js?v=44`, `hublib.js?v=3`, MUSIC_V 8, CUES_V 5, MYCUE_V 3, OFFLINE_V 4, STAGING_V 3, PRACTICE_V 20, Apps Script **380f20c0** (12/30 무대전환 탭 추가 — 두 공연 재배포 필요. `?action=version`으로 됐는지 확인. 그 전 acfb1c66).
 
 **남은 확인 (사용자가 직접 할 일 — 물어보고 이어 가기)**
 1. 공연장에서 쓸 실제 기기로: 홈 → 📥 모두 받아두기 → 비행기 모드 → 큐시트 진행 모드에서 MR 재생. 1/9 전까지. *실제 아이폰에서는 아직 확인 못 함* (이어듣기 중 화면을 꺼도 다음 곡으로 넘어가는지도).
@@ -102,6 +102,11 @@ docs/        사람용 기록 (사이트엔 안 올라감)
 - 저장 직전에 최신을 받아 `at`을 비교해 먼저 고친 사람을 알려줌. 진행 모드에서는 저절로 안 바뀌고 `rNew`를 눌러야 반영. 보던 큐는 `cue-posKey`로 유지.
 - 기기 저장 `cue-edits`(오프라인용). `track`은 `종류|파일이름`.
 
+### 무대전환표 (2026-12-30)
+- 시트 `무대전환` 탭(section `shift`: no, act, title, props, in, out, note), 화면은 app.js `RENDER.shift`. 그리스 때 엑셀 틀과 같은 칸. 아직 안 정한 것은 `???`(빨갛게, `shAsk`로 모아 보기), `[시작]` 같은 말은 굵게.
+- **허브가 원본.** 노션에는 `…/kinkyboots/?view=shift`(`VIEW`, 표만·보기 전용)를 끼워 넣어서 동기화가 필요 없어요. 노션 요청도 0. 이 주소를 바꾸면 노션 화면이 깨져요.
+- `공연당일`의 소품 목록과는 따로예요(자동으로 안 맞춰짐). 담당이 바뀌면 두 곳을 같이 고치라고 안내하기.
+
 ### 사고 막는 장치 (2026-12-29)
 - 화면 켜 두기: 다른 앱에 다녀오면 풀려서 `visibilitychange`에 다시 요청 — cuesheet `awake()`, app.js `showAwake()`.
 - 공유본 덮어쓰기 경고: `hub-stg-base`(내가 고치기 시작한 공유본의 savedAt). `stgMark()`가 공유본으로 열렸을 때, 저장 성공 때 기록. 저장 창을 열 때와 올리기 직전에 `stagingMeta`를 새로 확인. 화면 쪽에서만 막아요(Code.gs는 그대로).
@@ -118,7 +123,7 @@ docs/        사람용 기록 (사이트엔 안 올라감)
 - **함정**: 저장 이름 앞말을 일괄 치환하다 CSS 클래스(`sd-grp` 등)까지 바뀐 적 있어요. `SP + '…'`는 저장 이름에만.
 
 ### Code.gs (Apps Script 웹 앱, 시트에 붙어 있음)
-- 탭: `TABS = {schedule:'일정', score:'악보·음악', videos:'연습영상', cast:'캐스팅', shows:'공연일정', info:'정보·링크', settings:'기본정보', private:'비공개', notes:'연습노트', showday:'공연당일', feedback:'건의함', archive:'공연기록', cues:'큐시트수정'}`. 머리글은 "이름 (key)" — 새 key는 저장할 때 칸이 자동으로 생겨요. 휴지통·변경 기록·녹음·진도 탭도 있어요.
+- 탭: `TABS = {schedule:'일정', score:'악보·음악', videos:'연습영상', cast:'캐스팅', shows:'공연일정', info:'정보·링크', settings:'기본정보', private:'비공개', notes:'연습노트', showday:'공연당일', feedback:'건의함', archive:'공연기록', cues:'큐시트수정', shift:'무대전환'}`. 머리글은 "이름 (key)" — 새 key는 저장할 때 칸이 자동으로 생겨요. 휴지통·변경 기록·녹음·진도 탭도 있어요.
 - GET: (기본) 전체 목록 `{items:[{id,section,data}]}`, `version, voiceList, voiceGet, tracks, trackGet, syncList, trash, stagingMeta, stagingGet, notionSync, progress, changelog, cues`.
 - POST: `save, delete, restore, login, progressSave, voiceSave, voiceDelete, syncSave, stagingSave`. 기록 보관 중이면 save/delete(공연기록·건의함·기본정보 제외), restore, syncSave, stagingSave 거절, notionSync 건너뜀.
 - 스크립트 속성: `NOTION_TOKEN`, `TRACK_FOLDER_ID`(썸데이: 1oB8jSF9EPJ8_Skj6OfTCmtNm9Bz1Lyck), `VOICE_FOLDER_ID`, `STAGING_META`, `NOTION_SCHED_DEL`(지운 일정 → 노션 보관 대기열).
@@ -126,7 +131,7 @@ docs/        사람용 기록 (사이트엔 안 올라감)
 - 노션 연동(5분 트리거 `notionSync`, 설치 `setupNotionSync`; 백업 `setupBackup`):
   - 영상: 노션 "링크 목록" 아래 YYMMDD 토글의 표(제목|링크) + "바로 재생" ↔ 연습영상 탭. 유튜브 ID로 중복 확인. 서로 추가만.
   - 일정: 칸 단위 3방향 병합 — `nid`(노션 페이지), `nsig`(마지막으로 맞춘 값), `mt`(사이트 수정 시각). 칸 종류는 `GET databases/{id}`로 읽어 맞춤(썸데이 장소 rich_text, 킹키 select). 여러 날 일정은 `x`로 보존. 종류=공연/제목 "공연"은 건너뜀. 한 번에 5개 넘게 사라지면 멈춤(안전장치). `mt` 없는 사이트 항목은 노션으로 안 보냄.
-- `CODE_VERSION` = 틀의 sha1 앞 8자 (build.js가 채움). 현재 **acfb1c66** (2026-12-29). 그 전 b9772ada.
+- `CODE_VERSION` = 틀의 sha1 앞 8자 (build.js가 채움). 현재 **380f20c0** (2026-12-30). 그 전 acfb1c66.
 
 ## 3. 테스트
 
@@ -137,6 +142,7 @@ node tests/gas-server.js _site/kinkyboots tests/sample-data.json      # :8765
 SEED=someday node tests/gas-server.js _site/someday tests/sample-data.json
 python3 tests/smoke.py
 python3 tests/notion_sync.py   # 노션 요청 수·변경 감지·한도 초과 (서버 스스로, 브라우저 없이)
+python3 tests/shift.py         # 무대전환표 (서버 스스로)
 python3 tests/cue_edit.py      # 큐시트 고치기 (서버 스스로)
 python3 tests/safety.py        # 덮어쓰기 경고·화면 켜 두기·받아둔 뒤 바뀐 것·❓만 보기 (서버 스스로)
 python3 tests/features.py      # 새 기능 + 오프라인. 서버를 스스로 켜고 꺼요 (8765가 비어 있어야 함)

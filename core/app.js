@@ -25,6 +25,7 @@ const S = {
   shows:    { label:'공연일정', sort:'date', table:true, fields:[['date','날짜','date'],['time','시간','time'],['venue','장소','text'],['note','메모','text']] },
   feedback: { label:'건의함', hideTab:true, sort:'date', desc:true, hidden:['at'], fields:[['kind','종류','select:문제 신고|건의|질문'],['title','제목 (예: 아이폰에서 녹음이 안 돼요)','text'],['body','자세히 (어느 화면에서, 무엇을 눌렀더니 어떻게 됐는지)','textarea'],['who','이름','text'],['device','기기 (예: 아이폰 15 사파리)','text'],['status','처리','select:접수|확인 중|해결'],['date','날짜','date']] },
   showday:  { label:'공연 당일', sort:'no', fields:[['kind','구분','select:콜타임|리허설·순서|의상|소품|퀵체인지|기타'],['date','날짜 (비우면 매회 공통)','date'],['time','시간 (예: 12:30)','text'],['title','내용','text'],['who',`배역·담당 (예: ${EX.who || '주인공'})`,'text'],['scene','장면 (언제 쓰는지)','text'],['note','메모','textarea'],['no','순서 (정렬용 숫자)','text']] },
+  shift:    { label:'무대전환표', sort:'no', fields:[['act','막','select:1막|2막'],['title',`장면 (넘버)`,'textarea'],['props','소품 (한 줄에 하나씩)','textarea'],['in','IN (예: [시작] 다음 줄에 이름 - 소품)','textarea'],['out','OUT (예: [퇴장시] 다음 줄에 이름 - 소품)','textarea'],['note','비고','textarea'],['no','순서 (정렬용 숫자, 사이에 넣으려면 3.5처럼)','text']] },
   archive:  { label:'공연 기록', hideTab:true, sort:'date', desc:true, fields:[['kind','종류','select:사진·영상|커튼콜·순서|후기|자료|기타'],['date','날짜','date'],['title','제목 (예: 1/30 첫공 사진)','text'],['url','링크 (구글 포토·드라이브·유튜브)','url'],['body','내용','textarea'],['who','올린 사람','text']] },
   info:     { label:'정보·링크', sort:'label', drive:true, table:true, fields:[['label','항목','text'],['value','내용','text'],['url','링크','url']] },
 };
@@ -171,7 +172,7 @@ function renderHome() {
   $('#scoreMeta').textContent = SHOW.musicMeta || `${Object.keys(NUMS).length}곡 · AR · MR`;
   $('#videoMeta').textContent = `${of('videos').length}개 · 날짜별 아카이브`;
   const sd = of('showday').length;
-  const idx = [['▦','연습 일정',`${up.length}회 예정`,'schedule'],['✎','연습노트',`${of('notes').length}개${newNotes().length ? ` · 새 글 ${newNotes().length}` : ''}`,'notes'],['◫','동선 · 대본',SHOW.stagingLabel || '정리본','staging'],['🎤','대사 연습','상대역 읽어주기 · 채점 · 녹음','practice'],['📊','연습 리포트','장면별로 누가 얼마나 연습했는지','report'],['♙','캐스팅 표',`배역 ${of('cast').length}개 · A/B/C팀`,'cast'],['▤','공연 · 정기일정',shows.map(x=>fmt(x.data.date).replace(/\(.\)/,'')).join(' · ')||'—','shows'],['🎛','음향·조명 큐시트','노래·음향·조명 순서 · 진행 모드 · MR 재생','cues'],['🚶','내 등장 큐','배역별 등장·퇴장·첫 대사 한 장','mycue'],['📥','모두 받아두기','공연장에서 인터넷 없이 · MR·정리본·큐시트','offline'],['✓','공연 당일 시트',sd ? `${sd}개 항목` : '콜타임 · 의상 · 소품','showday'],['⚿','정보 · 링크',`${of('info').length}개`,'info'],['💬','건의함 · 문제 신고',`${of('feedback').filter(x => x.data.status !== '해결').length}건 처리 중`,'feedback'],['🎞','공연 기록',of('archive').length ? `${of('archive').length}개 · 사진 · 커튼콜 · 후기` : '공연 후 사진 · 후기 모아두기','archive'],['🕘','변경 기록','누가 무엇을 고쳤는지','log']];
+  const idx = [['▦','연습 일정',`${up.length}회 예정`,'schedule'],['✎','연습노트',`${of('notes').length}개${newNotes().length ? ` · 새 글 ${newNotes().length}` : ''}`,'notes'],['◫','동선 · 대본',SHOW.stagingLabel || '정리본','staging'],['🎤','대사 연습','상대역 읽어주기 · 채점 · 녹음','practice'],['📊','연습 리포트','장면별로 누가 얼마나 연습했는지','report'],['♙','캐스팅 표',`배역 ${of('cast').length}개 · A/B/C팀`,'cast'],['▤','공연 · 정기일정',shows.map(x=>fmt(x.data.date).replace(/\(.\)/,'')).join(' · ')||'—','shows'],['🎛','음향·조명 큐시트','노래·음향·조명 순서 · 진행 모드 · MR 재생','cues'],['🚶','내 등장 큐','배역별 등장·퇴장·첫 대사 한 장','mycue'],['📥','모두 받아두기','공연장에서 인터넷 없이 · MR·정리본·큐시트','offline'],['🔀','무대전환표',of('shift').length ? `장면 ${of('shift').length}개 · 소품 IN/OUT` : '장면별 소품 IN · OUT · 담당','shift'],['✓','공연 당일 시트',sd ? `${sd}개 항목` : '콜타임 · 의상 · 소품','showday'],['⚿','정보 · 링크',`${of('info').length}개`,'info'],['💬','건의함 · 문제 신고',`${of('feedback').filter(x => x.data.status !== '해결').length}건 처리 중`,'feedback'],['🎞','공연 기록',of('archive').length ? `${of('archive').length}개 · 사진 · 커튼콜 · 후기` : '공연 후 사진 · 후기 모아두기','archive'],['🕘','변경 기록','누가 무엇을 고쳤는지','log']];
   if (isArch()) { const k = idx.findIndex(x => x[3] === 'archive'); if (k > 0) idx.unshift(...idx.splice(k, 1)); }
   $('#index').innerHTML = idx.map(([i,n,m,h],k) => `<a class="item${k===idx.length-1&&idx.length%2?' full':''}" ${h === 'log' ? 'href="#" data-act="changelog"' : `href="#${h}"`}><span class="ic">${i}</span><b>${n}</b><small>${esc(m)}</small><small>→</small></a>`).join('');
 
@@ -448,7 +449,10 @@ const folderBtn = () => { const f = safeUrl(one('settings')?.data.folder); retur
 // 팀 구분 없는 배역: '전 팀 공통' 칸이 있거나, A·B·C 이름이 모두 같을 때
 const common = d => d.all || (d.a && d.a === d.b && d.a === d.c ? d.a : '');
 const TEAM = [['a','A팀','앙상블 B'],['b','B팀','앙상블 C'],['c','C팀','앙상블 A']];
-let castTeam = 'all', sdMine = false, sdScene = false, sdAsk = false;
+let castTeam = 'all', sdMine = false, sdScene = false, sdAsk = false, shAsk = false;
+// 노션에 끼워 넣는 화면: 주소 뒤에 ?view=shift — 무대전환표만, 보기 전용
+const VIEW = new URLSearchParams(location.search).get('view') === 'shift' ? 'shift' : '';
+if (VIEW) document.documentElement.classList.add('embed');
 // ---- 장면 목록 (동선·대본 정리본의 탭 이름) — 공연 당일 시트를 장면 순서로 보기 ----
 let SCENES = [], scenesAsked = false, stgStateP = null;
 // 동선·대본: 팀 공유본(☁️)과 정리본 파일 중 최신 것
@@ -560,6 +564,17 @@ const RENDER = {
   feedback: list => list.slice().sort((a, b) => ((a.data.status === '해결') - (b.data.status === '해결')) || (+(b.data.at || 0) - +(a.data.at || 0))).map(i => { const d = i.data, st = d.status || '접수'; return `<div class="row"><div class="main">
     <b><span class="fbk ${st === '해결' ? 'ok' : st === '확인 중' ? 'mid' : ''}">${esc(st)}</span> ${esc(d.kind || '건의')} · ${esc(d.title || '')}</b>
     <small>${esc([fmt(d.date), d.who, d.device].filter(Boolean).join(' · '))}</small>${d.body ? `<div class="nbody">${linkify(d.body)}</div>` : ''}</div>${acts(i)}</div>`; }).join(''),
+  // 무대전환표: 장면(넘버) | 소품 | IN | OUT | 비고. [시작] 같은 말은 굵게, ???·❓(아직 안 정한 것)는 빨갛게
+  shift: list => {
+    const ask = d => /\?\?\?|❓/.test([d.title, d.props, d.in, d.out, d.note].join(' ')), asks = list.filter(i => ask(i.data)).length;
+    if (!asks) shAsk = false;
+    const t = v => esc(v || '-').replace(/\[[^\]\n]+\]/g, '<b>$&</b>').replace(/\?\?\?|❓/g, '<b class="ask">$&</b>');
+    const rows = list.filter(i => !shAsk || ask(i.data)), canE = !VIEW && authed && canEdit('shift');
+    const acts2 = [...new Set(rows.map(i => i.data.act || ''))].sort();
+    const bar = `<div class="teams">${asks ? `<button class="team-chip t-all" data-act="shAsk" aria-pressed="${shAsk}">${shAsk ? '❓ 확인할 장면만 보는 중' : '❓ 확인할 장면만'} (${asks})</button>` : ''}${VIEW ? `<a class="team-chip t-all" href="${esc(siteUrl('shift'))}" target="_blank" rel="noopener">✎ 허브에서 고치기</a>` : '<button class="team-chip t-all" data-act="shPrint">🖨 인쇄</button>'}<span class="blank"><b class="ask">???</b>는 아직 안 정한 것</span></div>`;
+    if (!list.length) return VIEW ? '<div class="empty">아직 내용이 없어요.</div>' : '<div class="empty">아직 내용이 없어요. 장면마다 소품, 들어올 때(IN), 나갈 때(OUT)를 <b>+ 추가</b>로 넣어 주세요.</div>';
+    return bar + `<table class="shift"><thead><tr><th>장면(넘버)</th><th>소품</th><th>IN</th><th>OUT</th><th>비고</th></tr></thead>${acts2.map(a => `<tbody>${a ? `<tr class="act"><td colspan="5">${esc(a)}</td></tr>` : ''}${rows.filter(i => (i.data.act || '') === a).map(i => { const d = i.data; return `<tr><td class="sc"><b>${t(d.title)}</b>${canE ? acts(i) : ''}</td><td data-l="소품">${t(d.props)}</td><td data-l="IN">${t(d.in)}</td><td data-l="OUT">${t(d.out)}</td><td data-l="비고" class="nt">${t(d.note)}</td></tr>`; }).join('')}</tbody>`).join('')}</table>`;
+  },
   showday: list => {
     const KINDS = ['콜타임', '리허설·순서', '의상', '소품', '퀵체인지', '기타'], m = me(), mine = new Set([...((m.sum && m.sum.roles) || []), m.name].filter(Boolean));
     let checked = {}; try { checked = JSON.parse(localStorage.getItem(SP + 'hub-check') || '{}'); } catch (e) {}
@@ -762,7 +777,7 @@ function renderPage(sec, sub) {
     <div class="page-hd"><h1>${esc(s.label)}<small>${list.length}개</small></h1>${s.drive ? folderBtn() : ''}${extra}
       ${authed && safeUrl(C.sheetUrl) ? `<a class="pbtn l" href="${esc(C.sheetUrl)}" target="_blank" rel="noopener">📊 시트에서 편집</a>` : ''}${authed && canEdit(sec) ? `<button class="pbtn" data-act="add" data-sec="${sec}">+ 추가</button>` : isArch() ? '<span class="pbtn l" style="cursor:default">🗄 기록 보관 중</span>' : '<button class="pbtn l" data-act="login">🔒 편집하려면 잠금 해제</button>'}</div>
     ${priv}${sec === 'videos' ? '<p class="blank" style="font-size:12.5px;margin:6px 0 0">🔗 노션 "전체 수업영상"과 연동돼요. 여기서 올리면 노션의 같은 날짜 표에, 노션 표에 넣으면 여기에 5분 안에 올라와요. 유튜브 링크를 넣어 주세요.<br>⏱ <b>＋ 구간 메모</b>로 "2:30 ' + esc(EX.mark || '등장') + '"처럼 표시해 두면, 누를 때 그 시점부터 재생돼요.</p>' : ''}${sec === 'schedule' ? '<p class="blank" style="font-size:12.5px;margin:6px 0 0">🔗 노션 「' + esc(SHOW.notionSched || '일정표') + '」와 연동돼요. 어느 쪽에서 추가·수정·삭제해도 5분 안에 반대쪽에 반영돼요(여기서 저장하면 바로). 참석·진행 넘버·메모는 사이트에만 있어요.</p>' : ''}${sec === 'archive' ? '<p class="blank" style="font-size:12.5px;margin:6px 0 0">공연 사진·영상 앨범 링크, 커튼콜 순서, 후기, 자료를 모아 두는 곳이에요. 사진은 구글 포토·드라이브 앨범을 만들어 "링크 공유"한 주소를 넣어 주세요.</p>' : ''}
-    <div class="list">${list.length || sec === 'showday' ? body(sec, list) : '<div class="empty">아직 내용이 없어요.</div>'}</div>`;
+    <div class="list">${list.length || sec === 'showday' || sec === 'shift' ? body(sec, list) : '<div class="empty">아직 내용이 없어요.</div>'}</div>`;
   if (sec === 'notes') { setTimeout(() => { try { localStorage.setItem(SP + 'hub-notes-seen', String(Date.now())); } catch (e) {} renderTabs(); }, 1500); }
 }
 
@@ -770,7 +785,7 @@ function renderPage(sec, sub) {
 // 주소 끝: #score:4 → 악보·음악의 4번, #staging:SONG.4 → 동선·대본에서 찾기
 function render() {
   const [id, sub] = location.hash.slice(1).split(/:(.*)/s);
-  const cur = S[id] ? id : 'home';
+  const cur = VIEW || (S[id] ? id : 'home');
   renderTabs();
   $('#tabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', b.dataset.id === cur));
   $('#home').classList.toggle('hidden', cur !== 'home');
@@ -891,6 +906,8 @@ document.addEventListener('click', e => {
      repTeam: () => { repTeam = b.dataset.t; renderReport(); },
      repShare: reportShare,
      sdScene: () => { sdScene = !sdScene; try { localStorage.setItem(SP + 'hub-sdscene', sdScene ? '1' : '0'); } catch (e) {} render(); },
+     shAsk: () => { shAsk = !shAsk; render(); },
+     shPrint: () => window.print(),
      sdAsk: () => { sdAsk = !sdAsk; render(); },
      sdMine: () => { sdMine = !sdMine; try { localStorage.setItem(SP + 'hub-sdmine', sdMine ? '1' : '0'); } catch (e) {} render(); },
      sdReset: () => { if (confirm('이 기기의 체크를 모두 풀까요?')) { try { localStorage.removeItem(SP + 'hub-check'); } catch (e) {} render(); } }})[b.dataset.act]?.();

@@ -219,6 +219,16 @@ input,textarea{display:block;width:100%;margin-top:4px;font:16px "Noto Sans KR",
 textarea{min-height:80px;resize:vertical}
 .dlg-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 .err{color:var(--red);font-size:13px;min-height:1em;margin:6px 0 0}
+/* 무대전환표 */
+.ask{color:#c00}.shift a.team-chip,.teams a.team-chip{text-decoration:none;display:inline-flex;align-items:center}
+table.shift{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13.5px;line-height:1.6}
+.shift th{background:#666;color:#fff;padding:9px 6px;font-size:12.5px;text-align:center}.shift th:nth-child(1){width:18%}.shift th:nth-child(2){width:17%}.shift th:nth-child(5){width:23%}
+.shift td{border:1px solid var(--line);padding:10px 8px;text-align:center;vertical-align:middle;white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere}.shift td.nt{text-align:left;font-size:12.5px}
+.shift .act td{background:#cc4125;color:#fff;font-weight:700;padding:7px}.shift .acts2{display:flex;justify-content:center;gap:4px;margin-top:8px;white-space:normal}
+@media(max-width:600px){.shift thead{display:none}.shift,.shift tbody,.shift tr,.shift td{display:block;width:auto}.shift tr{border-top:1px solid var(--line);padding:12px 16px}.shift tr.act{padding:0}.shift td{border:0;text-align:left;padding:3px 0 3px 52px;position:relative}.shift td.sc{padding:0 0 6px;font-size:15px}.shift .act td{padding:8px 16px}.shift td[data-l]::before{content:attr(data-l);position:absolute;left:0;top:4px;font-size:12px;font-weight:700;color:var(--mute)}.shift .acts2{justify-content:flex-start}}
+/* 노션에 끼워 넣는 화면 (?view=shift) */
+.embed header,.embed #tabs,.embed .page-hd,.embed #notice{display:none}.embed body{background:#fff}.embed #page{padding-top:0;margin-top:0;max-width:none}
+@media print{header,#tabs,#notice,.page-hd,.teams,.acts2{display:none!important}body{background:#fff}.wrap{max-width:none!important;padding:0!important}.list{border:0!important}.shift tr{break-inside:avoid}.shift th,.shift .act td{-webkit-print-color-adjust:exact;print-color-adjust:exact}.shift td{border-color:#888}}
 </style>
 </head>
 <body>
@@ -265,6 +275,6 @@ textarea{min-height:80px;resize:vertical}
 
 <script src="config.js?v=33"></script>
 <script src="scriptlib.js?v=32"></script>
-<script src="app.js?v=43"></script>
+<script src="app.js?v=44"></script>
 </body>
 </html>
