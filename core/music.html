@@ -6,7 +6,7 @@
 <title>🎼 음악</title>
 <script src="show.js"></script>
 <script src="config.js"></script>
-<script src="hublib.js?v=5"></script>
+<script src="hublib.js?v=6"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <style>
 :root{--ink:#1d1d1f;--sub:#6e6e73;--line:#e5e5ea;--bg:#f5f5f7;--card:#fff;--gold:#b08d3c;--goldbg:#fbf6ea;--violet:#7c3aed;--blue:#1c7ed6}
@@ -98,7 +98,7 @@ button,select,input{font:inherit;color:inherit}
       </div>
       <div class="stat" id="stat" style="margin-top:8px">구글 드라이브에서 불러오는 중…</div>
       <div class="qrow">
-        <button class="btn mr" id="qMr">▶ MR 전체 이어듣기</button><button class="btn" id="qAr">▶ AR 전체 이어듣기</button>
+        <button class="btn mr" id="qMr">▶ MR 전체 이어듣기</button><button class="btn mr hidden" id="qOld">▶ 기존 MR 전체 이어듣기</button><button class="btn" id="qAr">▶ AR 전체 이어듣기</button>
         <button class="btn hidden" id="qPickBtn" aria-expanded="false">🎚 버전 고르기</button>
         <span class="stat" id="qInfo"></span>
       </div>
@@ -274,38 +274,41 @@ const Q = { on: false, kind: '', act: 0, list: [], i: 0, loop: store.get('mLoop'
 // 버전이 여럿인 곡(남/여, 배역별 …)에서 이어듣기에 뺄 파일. 이 기기에 기억해요 (다시 올려도 이어지게 파일 이름으로)
 let skip = store.get('mSkip', []) || [];
 const skipKey = f => f.kind + '|' + String(f.name).normalize('NFC').replace(/\.\w+$/, '');
+// 이어듣기 종류: mr(공연본이 있으면 공연본) · old(기존 MR, 공연본이 있을 때만 따로) · ar
+const pool = (n, kind) => kind === 'old' ? files.old(n) : files.flow(n, kind);
+const qName = k => k === 'ar' ? 'AR' : k === 'old' ? '기존 MR' : files.show.length ? '공연본 MR' : 'MR';
 // 공연본이 있으면 MR 이어듣기는 공연본을 공연 순서대로 (전환 음악까지). 버전이 여럿이면 고른 하나만
 const showPick = () => store.get('mShowPick', {}) || {};
 const showAlts = f => files.show.filter(x => x.key === f.key);
 const showOn = f => { const L = showAlts(f), k = showPick()[f.key]; return (L.find(x => skipKey(x) === k) || L[0]).id === f.id; };
-const queueList = (kind, a) => kind === 'mr' && files.show.length ? files.show.filter(f => (!a || f.act === a) && showOn(f)).map(f => ({ n: f.n, f })) : NUMS.filter(x => !a || x.act === a).flatMap(x => files.flow(x.n, kind).filter(f => !skip.includes(skipKey(f))).map(f => ({ n: x.n, f })));
-const multi = () => (files.show.length ? ['ar'] : ['mr', 'ar']).flatMap(k => NUMS.map(x => ({ x, k, list: files.flow(x.n, k) })).filter(g => g.list.length > 1));
+const queueList = (kind, a) => kind === 'mr' && files.show.length ? files.show.filter(f => (!a || f.act === a) && showOn(f)).map(f => ({ n: f.n, f })) : NUMS.filter(x => !a || x.act === a).flatMap(x => pool(x.n, kind).filter(f => !skip.includes(skipKey(f))).map(f => ({ n: x.n, f })));
+const multi = () => (files.show.length ? ['old', 'ar'] : ['mr', 'ar']).flatMap(k => NUMS.map(x => ({ x, k, list: pool(x.n, k) })).filter(g => g.list.length > 1));
 function pickUI(keepList) {   // keepList: 고르는 중에는 목록을 다시 그리지 않아요 (키보드 위치 유지)
   const G = multi(); el('qPickBtn').classList.toggle('hidden', !G.length);
   const off = G.reduce((a, g) => a + g.list.filter(f => skip.includes(skipKey(f))).length, 0);
   el('qPickBtn').textContent = `🎚 버전 고르기${off ? ` (${off}개 뺌)` : ''}`;
   if (keepList) return;
-  el('qPick').innerHTML = `<span class="stat">파일이 여러 개인 곡이에요. 체크한 것만 이어듣기에 나와요. 이 기기에만 기억해요.</span>` + G.map(g => `<b>${code(g.x.n)} ${esc(g.x.t)}${g.k === 'ar' ? ' · AR' : ''}</b>` + g.list.map(f => `<label><input type="checkbox" data-skip="${esc(skipKey(f))}" ${skip.includes(skipKey(f)) ? '' : 'checked'}><span>${esc(f.label || f.name)}${durs[f.id] ? ` <span class="blank">${mmss(durs[f.id])}</span>` : ''}</span></label>`).join('')).join('');
+  el('qPick').innerHTML = `<span class="stat">파일이 여러 개인 곡이에요. 체크한 것만 이어듣기에 나와요. 이 기기에만 기억해요.</span>` + G.map(g => `<b>${code(g.x.n)} ${esc(g.x.t)}${g.k === 'mr' ? '' : ' · ' + qName(g.k)}</b>` + g.list.map(f => `<label><input type="checkbox" data-skip="${esc(skipKey(f))}" ${skip.includes(skipKey(f)) ? '' : 'checked'}><span>${esc(f.label || f.name)}${durs[f.id] ? ` <span class="blank">${mmss(durs[f.id])}</span>` : ''}</span></label>`).join('')).join('');
 }
 el('qPickBtn').onclick = () => { const h = el('qPick').classList.toggle('hidden'); el('qPickBtn').setAttribute('aria-expanded', !h); pickUI(); };
 el('qPick').onchange = e => {
   const k = e.target.dataset.skip; if (!k) return;
   skip = e.target.checked ? skip.filter(x => x !== k) : [...skip, k]; store.set('mSkip', skip);
   if (Q.on && Q.list[Q.i]) {   // 듣는 중에 바꾸면: 지금 곡은 그대로 두고 다음 곡부터 반영
-    const cur = Q.list[Q.i], all = NUMS.filter(x => !Q.act || x.act === Q.act).flatMap(x => files.flow(x.n, Q.kind)).map(f => f.id), at = all.indexOf(cur.f.id);
+    const cur = Q.list[Q.i], all = NUMS.filter(x => !Q.act || x.act === Q.act).flatMap(x => pool(x.n, Q.kind)).map(f => f.id), at = all.indexOf(cur.f.id);
     const L = queueList(Q.kind, Q.act); let i = L.findIndex(x => x.f.id === cur.f.id);
     if (i < 0) { i = L.filter(x => all.indexOf(x.f.id) < at).length; L.splice(i, 0, cur); }
     Q.list = L; Q.i = i;
   }
   queueUI();
 };
-const queueMissing = (kind, a) => kind === 'mr' && files.show.length ? [] : NUMS.filter(x => (!a || x.act === a) && !files.of(x.n, kind).length);
+const queueMissing = (kind, a) => kind === 'mr' && files.show.length ? [] : NUMS.filter(x => (!a || x.act === a) && !(kind === 'old' ? files.old(x.n) : files.of(x.n, kind)).length);
 function queueStart(kind) {
   const list = queueList(kind, act);
-  if (!list.length) return toast(`${kind.toUpperCase()} 음원이 없어요`);
+  if (!list.length) return toast(`${qName(kind)} 음원이 없어요`);
   Object.assign(Q, { on: true, kind, act, list, i: 0 });
   const miss = queueMissing(kind, act);
-  if (miss.length) toast(`${kind.toUpperCase()}이 없는 ${miss.map(x => code(x.n)).join(', ')}은 건너뛰어요`);
+  if (miss.length) toast(`${qName(kind)}이 없는 ${miss.map(x => code(x.n)).join(', ')}은 건너뛰어요`);
   queuePlay(0);
 }
 async function queuePlay(i, fails = 0, dir = 1) {
@@ -341,14 +344,14 @@ A.addEventListener('ended', () => {
   const j = queueNextIndex(1);
   if (j >= 0) queuePlay(j); else { queueOff(); toast('✅ 끝까지 다 들었어요'); }
 });
-el('qMr').onclick = () => queueStart('mr'); el('qAr').onclick = () => queueStart('ar');
+el('qMr').onclick = () => queueStart('mr'); el('qOld').onclick = () => queueStart('old'); el('qAr').onclick = () => queueStart('ar');
 el('qPrev').onclick = () => queueStep(-1); el('qNext').onclick = () => queueStep(1);
 el('qLoop').onclick = () => { Q.loop = !Q.loop; store.set('mLoop', Q.loop); ui(); toast(Q.loop ? '🔁 끝나면 처음부터 다시 틀어요' : '한 번만 틀어요'); };
 function queueUI() {
   pickUI(el('qPick').contains(document.activeElement));
-  for (const [id, k] of [['qMr', 'mr'], ['qAr', 'ar']]) {
+  for (const [id, k] of [['qMr', 'mr'], ['qOld', 'old'], ['qAr', 'ar']]) {
     const n = queueList(k, act).length, on = Q.on && Q.kind === k;
-    el(id).textContent = `${on ? '🔊' : '▶'} ${k.toUpperCase()} ${act ? act + '막' : '전체'} 이어듣기${n ? ` (${n})` : ''}`; el(id).classList.toggle('on', on); el(id).disabled = !n;
+    el(id).textContent = `${on ? '🔊' : '▶'} ${qName(k)} ${act ? act + '막' : '전체'} 이어듣기${n ? ` (${n})` : ''}`; el(id).classList.toggle('on', on); el(id).disabled = !n; if (k === 'old') el(id).classList.toggle('hidden', !files.show.length);
   }
   const L = Q.on ? Q.list : [], known = L.length && L.every(x => durs[x.f.id]);
   el('qInfo').textContent = Q.on ? `${Q.i + 1} / ${L.length}${known ? ` · 전체 ${mmss(L.reduce((a, x) => a + durs[x.f.id], 0))}` : ''}` : '';

@@ -37,6 +37,14 @@ with sync_playwright() as pw:
             if seen and not p.inner_text('#qInfo'): break
             time.sleep(.04)
         check('끝까지 순서대로', [s.split(' ', 1)[-1] if s.startswith('M') else s for s in seen] == ['Theme', 'Price 2', 'Reprise', 'Lola', 'Step One (가)', '전환', 'Overture', 'Corner'], seen)
+        check('버튼 이름', '공연본 MR 전체' in p.inner_text('#qMr') and '기존 MR 전체 이어듣기 (4)' in p.inner_text('#qOld'), p.inner_text('#qOld'))
+        p.click('#qOld'); p.wait_for_function("document.getElementById('qInfo').textContent"); old = []; end = time.time() + 30
+        while time.time() < end:
+            t = p.inner_text('#miniT') if p.is_visible('#mini') else ''
+            if t and (not old or old[-1] != t): old.append(t)
+            if old and not p.inner_text('#qInfo'): break
+            time.sleep(.04)
+        check('기존 MR만 끝까지 (합쳐진 곡 포함)', [x.split(' ')[0] for x in old] == ['M01', 'M06', 'M08', 'M12'], old)
         p.locator('[data-ver]').nth(1).click(); check('버전 바꾸기', p.evaluate("queueList('mr',0).map(x=>x.f.title)")[4] == 'Step One (나)' if p.evaluate("typeof queueList!=='undefined'") else p.locator('.srow.off .ti').inner_text() == 'Step One (가)')
         p.click('#actSeg [data-act="2"]'); check('2막만', '(2)' in p.inner_text('#qMr'), p.inner_text('#qMr'))
         by = p.evaluate("HubLib.files.by"); check('똑같은 예전 파일은 하나로', len([x for x in [by['6']['mr'], *by['6']['parts']] if x]) == 2 and p.evaluate("(()=>{const f=HubLib.files;return f.show.find(x=>x.title==='Step One (가)').id===f.list.find(x=>x.name==='6. Step One.wav').id})()"))

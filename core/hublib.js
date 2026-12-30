@@ -97,6 +97,11 @@ const files = {
   tooBig: t => +t.size > BIG,
   // 이어듣기용: 한 곡 전체 파일("8. …")이 있으면 그 곡의 조각 파일("8-1", "8-2" …)은 빼요
   flow(n, kind) { const L = this.of(n, kind); return L.some(f => !trackPart(f.name)) ? L.filter(f => !trackPart(f.name)) : L; },
+  // 공연본이 아닌 기존 MR (공연본과 합쳐진 곡도 포함, 기존 파일 이름 그대로). 조각은 flow()처럼 빼요
+  old(n) {
+    const L = this.list.filter(t => t.kind === 'mr' && !showNo(t.name) && trackNum(t.name) === n).sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko', { numeric: true })).map(t => ({ ...t, part: trackPart(t.name), label: shortName(t.name), note: '' }));
+    return L.some(f => !f.part) ? L.filter(f => !f.part) : L;
+  },
   // 이 기기에 제대로 받아둔 음원 id
   async stored() {
     const have = new Map();
